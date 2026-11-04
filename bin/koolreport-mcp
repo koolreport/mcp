@@ -51,7 +51,7 @@ $tools = array(
     ),
     array(
         "name" => "koolreport_check_spec",
-        "description" => "Validate a KoolReport report spec (JSON, koolreport/spec) before running it. Returns every problem with its path in the spec. Call koolreport_reference with topic \"spec\" for the format.",
+        "description" => "Validate a KoolReport report spec (JSON, koolreport/spec) before running it. Returns every problem with its path in the spec, and warnings for things that run but are probably not meant. Call koolreport_reference with topic \"spec\" for the format.",
         "inputSchema" => array(
             "type" => "object",
             "properties" => array(
@@ -126,11 +126,15 @@ function mcp_tool_call($name, $args, $classes, $namespaces, $facts, $reference)
             : array("No section matches \"$topic\"; call without a topic to list them.", false);
     case "koolreport_check_spec":
         global $root;
-        $problems = koolreport_check_spec(isset($args["spec"]) ? $args["spec"] : null, $root, $classes, !empty($args["strict"]));
+        $problems = koolreport_check_spec(isset($args["spec"]) ? $args["spec"] : null, $root, $classes, !empty($args["strict"]), $warnings);
         if ($problems === null) {
             return array("koolreport/spec is not installed in this project (composer require koolreport/spec).", true);
         }
-        return array($problems ? "Problems:\n- " . implode("\n- ", $problems) : "The spec is valid.", false);
+        $text = $problems ? "Problems:\n- " . implode("\n- ", $problems) : "The spec is valid.";
+        if ($warnings) {
+            $text .= "\nWarnings (it runs, but probably not as meant):\n- " . implode("\n- ", $warnings);
+        }
+        return array($text, false);
     case "koolreport_find_class":
         $fq = ltrim(str_replace("\\\\", "\\", isset($args["name"]) ? $args["name"] : ""), "\\");
         $lower = strtolower($fq);

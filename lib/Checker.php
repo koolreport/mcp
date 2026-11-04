@@ -168,14 +168,18 @@ function koolreport_resources($base)
  *
  * @return array|null List of "path: message" strings; null when koolreport/spec is not installed
  */
-function koolreport_check_spec($spec, $root, $classes, $strict = false)
+function koolreport_check_spec($spec, $root, $classes, $strict = false, &$warnings = null)
 {
+    $warnings = array();
     $src = "$root/spec/src";
     if (!is_file("$src/Validator.php")) {
         return null;
     }
-    foreach (array("SpecException", "Expression", "Registry", "Validator") as $file) {
-        require_once "$src/$file.php";
+    // RelativeDate, Params and Form exist from koolreport/spec 0.2
+    foreach (array("SpecException", "Expression", "Registry", "RelativeDate", "Params", "Form", "Validator") as $file) {
+        if (is_file("$src/$file.php")) {
+            require_once "$src/$file.php";
+        }
     }
     if (is_string($spec)) {
         $decoded = json_decode($spec, true);
@@ -188,10 +192,14 @@ function koolreport_check_spec($spec, $root, $classes, $strict = false)
         $lower = strtolower(ltrim($class, "\\"));
         return isset($classes[$lower]) && ($base === null || isA($classes, $lower, strtolower($base)));
     };
-    $messages = array();
-    foreach (\koolreport\spec\Validator::validate($spec, array("strict" => $strict), $classExists) as $e) {
-        $messages[] = ($e["path"] !== "" ? $e["path"] . ": " : "") . $e["message"];
+    $format = function ($e) {
+        return ($e["path"] !== "" ? $e["path"] . ": " : "") . $e["message"];
+    };
+    if (method_exists("koolreport\\spec\\Validator", "check")) {
+        $result = \koolreport\spec\Validator::check($spec, array("strict" => $strict), $classExists);
+        $warnings = array_map($format, $result["warnings"]);
+        return array_map($format, $result["errors"]);
     }
-    return $messages;
+    return array_map($format, \koolreport\spec\Validator::validate($spec, array("strict" => $strict), $classExists));
 }
 

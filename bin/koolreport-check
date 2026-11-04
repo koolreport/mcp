@@ -67,9 +67,12 @@ foreach ($files as $name => $source) {
     if (!is_array($decoded) || !isset($decoded["layout"])) {
         continue;
     }
-    $problems = koolreport_check_spec($decoded, $root, $classes);
+    $problems = koolreport_check_spec($decoded, $root, $classes, false, $warnings);
     foreach ($problems === null ? array("koolreport/spec is not installed") : $problems as $p) {
         $findings[] = array("file" => $name, "line" => 1, "level" => "error", "rule" => "spec", "message" => $p);
+    }
+    foreach ($warnings as $p) {
+        $findings[] = array("file" => $name, "line" => 1, "level" => "warning", "rule" => "spec", "message" => $p);
     }
 }
 $findings = array_merge($findings, koolreport_check_sources($php, $classes, $namespaces, $rules));
