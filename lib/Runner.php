@@ -1,7 +1,7 @@
 <?php
 /**
  * Runtime checks for the MCP tool koolreport_run: run a report in a child process (run.php /
- * bin/koolreport-run) with a time limit, or fetch a page from a local dev server, and describe the
+ * cli/run.php in the package) with a time limit, or fetch a page from a local dev server, and describe the
  * result for an assistant.
  */
 

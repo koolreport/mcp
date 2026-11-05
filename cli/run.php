@@ -1,9 +1,8 @@
-#!/usr/bin/env php
 <?php
 /**
  * Run a KoolReport report in its project and tell what happened, as JSON.
  *
- *   php run.php <report class file> [--class Name] [--params JSON] [--view name] [--samples N] [--project dir]
+ *   koolreport run <report class file> [--class Name] [--params JSON] [--view name] [--samples N] [--project dir]
  *
  * Loads the project's vendor/autoload.php (a Laravel app is bootstrapped first, so Friendship,
  * config() and url() work), creates the report with the params (also put in $_GET for input
@@ -12,7 +11,8 @@
  * rows; data stores the view uses that setup never filled; the widgets rendered.
  *
  * It executes the project's code against its databases: meant for the user's own local project.
- * The MCP tool koolreport_run calls it in a child process with a time limit.
+ * The MCP tool koolreport_run calls it in a child process with a time limit (this file directly, not the
+ * koolreport command, so it is cli/run.php in the package).
  */
 
 $started = microtime(true);

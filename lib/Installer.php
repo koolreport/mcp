@@ -1,6 +1,6 @@
 <?php
 /**
- * Sets up a project for AI coding assistants (vendor/bin/koolreport-ai install): the KoolReport guidance
+ * Sets up a project for AI coding assistants (vendor/bin/koolreport ai install): the KoolReport guidance
  * and the MCP server config for the agents the project uses, from the same build as llms.txt.
  *
  * Guidance goes between markers in AGENTS.md, CLAUDE.md and .github/copilot-instructions.md; only that
@@ -9,7 +9,9 @@
  * keys are kept, and a file that is not valid JSON is left alone.
  */
 
-const KOOLREPORT_BLOCK_START = "<!-- koolreport-guidelines:start (written by vendor/bin/koolreport-ai; text between these markers is replaced on update) -->";
+// A block is found by the start of its first marker, so blocks written with older marker text are replaced too.
+const KOOLREPORT_BLOCK_OPEN = "<!-- koolreport-guidelines:start";
+const KOOLREPORT_BLOCK_START = "<!-- koolreport-guidelines:start (written by vendor/bin/koolreport ai install; text between these markers is replaced on update) -->";
 const KOOLREPORT_BLOCK_END = "<!-- koolreport-guidelines:end -->";
 
 /**
@@ -69,7 +71,7 @@ function koolreport_install_block($existing, $body)
     if ($existing === null || trim($existing) === "") {
         return $block . "\n";
     }
-    $start = strpos($existing, KOOLREPORT_BLOCK_START);
+    $start = strpos($existing, KOOLREPORT_BLOCK_OPEN);
     $end = strpos($existing, KOOLREPORT_BLOCK_END);
     if ($start !== false && $end !== false && $end > $start) {
         return substr($existing, 0, $start) . $block . substr($existing, $end + strlen(KOOLREPORT_BLOCK_END));
@@ -89,7 +91,7 @@ function koolreport_install_mcp_json($existing, $key)
     if (!isset($config[$key]) || !is_array($config[$key])) {
         $config[$key] = array();
     }
-    $server = array("command" => "php", "args" => array("vendor/bin/koolreport-mcp"));
+    $server = array("command" => "php", "args" => array("vendor/bin/koolreport", "mcp"));
     if (isset($config[$key]["koolreport"]) && $config[$key]["koolreport"] == $server) {
         return $existing;
     }

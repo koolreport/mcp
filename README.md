@@ -10,8 +10,8 @@ composer require --dev koolreport/mcp
 ## Set up your assistants in one step
 
 ```bash
-vendor/bin/koolreport-ai install            # shows what it would change
-vendor/bin/koolreport-ai install --write    # writes it
+vendor/bin/koolreport ai install            # shows what it would change
+vendor/bin/koolreport ai install --write    # writes it
 ```
 
 It writes the KoolReport guidance and this MCP server's config for the assistants your project uses:
@@ -25,7 +25,7 @@ them with `--agents=agents,claude,cursor,copilot`.
 - MCP config files get one `koolreport` server; other servers are kept, and a file that is not valid JSON is
   left alone.
 - In a Laravel app with Laravel Boost, run `php artisan boost:install` and select koolreport/pro (or
-  koolreport/laravel) for the guidance; `koolreport-ai` then adds only the MCP config.
+  koolreport/laravel) for the guidance; `koolreport ai install` then adds only the MCP config.
 - Codex CLI and Gemini CLI keep MCP servers in your user config: the command prints the lines to add.
 
 ## Use it with an assistant
@@ -36,19 +36,19 @@ local MCP server. Run the commands from your project root (where `vendor/` is).
 **Claude Code**
 
 ```bash
-claude mcp add koolreport -- php vendor/bin/koolreport-mcp
+claude mcp add koolreport -- php vendor/bin/koolreport mcp
 ```
 
 **Cursor**: `.cursor/mcp.json`
 
 ```json
-{"mcpServers": {"koolreport": {"command": "php", "args": ["vendor/bin/koolreport-mcp"]}}}
+{"mcpServers": {"koolreport": {"command": "php", "args": ["vendor/bin/koolreport", "mcp"]}}}
 ```
 
 **VS Code (GitHub Copilot agent mode)**: `.vscode/mcp.json`
 
 ```json
-{"servers": {"koolreport": {"command": "php", "args": ["vendor/bin/koolreport-mcp"]}}}
+{"servers": {"koolreport": {"command": "php", "args": ["vendor/bin/koolreport", "mcp"]}}}
 ```
 
 **OpenAI Codex CLI**: `~/.codex/config.toml`
@@ -56,29 +56,30 @@ claude mcp add koolreport -- php vendor/bin/koolreport-mcp
 ```toml
 [mcp_servers.koolreport]
 command = "php"
-args = ["vendor/bin/koolreport-mcp"]
+args = ["vendor/bin/koolreport", "mcp"]
 ```
 
 **Gemini CLI**: `~/.gemini/settings.json`
 
 ```json
-{"mcpServers": {"koolreport": {"command": "php", "args": ["vendor/bin/koolreport-mcp"]}}}
+{"mcpServers": {"koolreport": {"command": "php", "args": ["vendor/bin/koolreport", "mcp"]}}}
 ```
 
 **Windsurf, Cline, Continue, Zed, JetBrains AI Assistant**: add an MCP server in the tool's settings with
-command `php` and argument `vendor/bin/koolreport-mcp`.
+command `php` and arguments `vendor/bin/koolreport` and `mcp`.
 
 These formats are the ones each tool documents at the time of writing; check its current docs if one does
 not load. Web chat apps (ChatGPT, Claude.ai in the browser) connect to hosted MCP servers only, so they
-cannot use this local server. Use `koolreport-check` there or point them at the reference below.
+cannot use this local server. Use `koolreport check` there or point them at the reference below.
 
-The server gives the assistant these tools:
+The server gives the assistant these tools, each named after the command that does the same on the command
+line (`koolreport check` is `koolreport_check`, `koolreport spec explain` is `koolreport_spec_explain`):
 
 | tool | what it does |
 |---|---|
 | `koolreport_check` | Checks report code without running it. It flags classes that do not exist (with the class that was meant), wrong parameter shapes, export calls that name no data store, and pitfalls of specific KoolReport versions |
 | `koolreport_find_class` | Says whether a class exists in your installed version; if not, what was probably meant |
-| `koolreport_check_spec` | Validates a declarative report spec ([koolreport/spec](https://github.com/koolreport/spec)) before it runs, every problem with its path; pass `extensions` with the names your project registers in PHP |
+| `koolreport_spec_check` | Validates a declarative report spec ([koolreport/spec](https://github.com/koolreport/spec)) before it runs, every problem with its path; pass `extensions` with the names your project registers in PHP |
 | `koolreport_spec_explain` | Says what a spec does in plain language (inputs, where each number comes from, what each chart shows), to show the person who will rely on it |
 | `koolreport_spec_inputs` | A spec's inputs as JSON Schema, with a URL example per input, so an assistant can turn "France, last quarter" into the report's URL |
 | `koolreport_spec_eject` | Turns a spec into ordinary KoolReport PHP (also a Laravel report, controller, Blade view and route) |
@@ -99,23 +100,21 @@ project, and returns row counts and column names; data rows only when the assist
 per data store). Use it on your own development machine. To turn it off, start the server with
 `KOOLREPORT_MCP_RUN=0`.
 
-## Check code from the command line
+## The koolreport command
 
-For assistants without MCP (or in CI), the same checks run as a command:
-
-```bash
-vendor/bin/koolreport-check src/Reports
-```
-
-It also validates report specs (`.json` files with a `layout`) when koolreport/spec is installed.
-
-Run a report the same way the `koolreport_run` tool does (JSON out):
+Everything above is one command, `vendor/bin/koolreport`, for people, for assistants without MCP, and for CI:
 
 ```bash
-vendor/bin/koolreport-run app/Reports/SalesReport.php --params '{"year": 2024}' --samples 3
+vendor/bin/koolreport help                       # the commands; koolreport help <command> for its arguments
+vendor/bin/koolreport check src/Reports          # check code and specs without running them (exit 1 on an error)
+vendor/bin/koolreport run app/Reports/SalesReport.php --params '{"year": 2024}' --samples 3   # JSON out
+vendor/bin/koolreport ai install --write         # set up assistants (above)
+vendor/bin/koolreport mcp                        # the MCP server (assistants start it)
+vendor/bin/koolreport spec explain sales.json    # also: spec inputs, spec eject, spec check (koolreport/spec)
 ```
 
-The exit code is 1 when there is an error, so it can run in CI.
+`check` also validates report specs (`.json` files with a `layout`) when koolreport/spec is installed.
+`vendor/bin/koolreport-mcp` and `vendor/bin/koolreport-check`, the commands of 0.1.0, still work.
 
 ## Without MCP
 

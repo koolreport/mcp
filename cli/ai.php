@@ -1,18 +1,16 @@
-#!/usr/bin/env php
 <?php
 /**
  * Set up this project for AI coding assistants: KoolReport guidance and the KoolReport MCP server.
  *
- *   php ai-install.php install [--agents=agents,claude,cursor,copilot] [--write] [--project dir]
+ *   koolreport ai install [--agents=agents,claude,cursor,copilot] [--write] [--project dir]
  *
  * Without --write it only shows what it would change. Without --agents it sets up AGENTS.md plus the
  * agents the project already uses (CLAUDE.md / .claude, .cursor, .vscode / copilot instructions).
  * Running it again after an update replaces only its own text. In a Laravel app with Laravel Boost, the
  * guidance comes from `php artisan boost:install`; this adds only the MCP config.
- * In the koolreport/mcp package this file is vendor/bin/koolreport-ai.
  */
 
-// Runs from tools/llms (lib/ beside it) or from the koolreport/mcp package (bin/, lib/ one level up).
+// Runs from tools/llms (lib/ beside it) or from the koolreport/mcp package (cli/, lib/ one level up).
 $base = is_dir(__DIR__ . "/lib") ? __DIR__ : dirname(__DIR__);
 require "$base/lib/Installer.php";
 
@@ -33,7 +31,7 @@ for ($i = 0; $i < count($args); $i++) {
     }
 }
 if ($command !== "install" || !is_dir($project)) {
-    fwrite(STDERR, "usage: koolreport-ai install [--agents=agents,claude,cursor,copilot] [--write] [--project dir]\n");
+    fwrite(STDERR, "usage: koolreport ai install [--agents=agents,claude,cursor,copilot] [--write] [--project dir]\n");
     exit(2);
 }
 $project = realpath($project);
@@ -62,6 +60,6 @@ if ($write) {
     echo $changes ? "Nothing written yet: run again with --write to apply.\n" : "Nothing to change.\n";
 }
 echo "\nOther assistants (configured per user, not in the project):\n"
-    . "  Codex CLI, ~/.codex/config.toml:   [mcp_servers.koolreport] command = \"php\", args = [\"vendor/bin/koolreport-mcp\"]\n"
-    . "  Gemini CLI, ~/.gemini/settings.json: {\"mcpServers\": {\"koolreport\": {\"command\": \"php\", \"args\": [\"vendor/bin/koolreport-mcp\"]}}}\n"
+    . "  Codex CLI, ~/.codex/config.toml:   [mcp_servers.koolreport] command = \"php\", args = [\"vendor/bin/koolreport\", \"mcp\"]\n"
+    . "  Gemini CLI, ~/.gemini/settings.json: {\"mcpServers\": {\"koolreport\": {\"command\": \"php\", \"args\": [\"vendor/bin/koolreport\", \"mcp\"]}}}\n"
     . "  Both read AGENTS.md (Gemini CLI when \"contextFileName\" includes it).\n";

@@ -1,0 +1,111 @@
+#!/usr/bin/env php
+<?php
+/**
+ * The koolreport command: one entry point for the KoolReport tools.
+ *
+ *   koolreport mcp                      the MCP server for AI assistants (stdio)
+ *   koolreport check <file or dir>...   check report code and specs without running them
+ *   koolreport run <report class file>  run a report and show what happened (JSON)
+ *   koolreport ai install [--write]     set up AI assistants: guidance files and MCP config
+ *   koolreport spec explain|inputs|eject|check <spec.json> ...
+ *   koolreport help [command]
+ *
+ * Each MCP tool is named after its command: koolreport check -> koolreport_check,
+ * koolreport spec explain -> koolreport_spec_explain. In the koolreport/mcp package this file is
+ * vendor/bin/koolreport; the spec commands are koolreport/spec's (vendor/bin/koolreport-spec).
+ */
+
+// Runs from tools/llms (scripts beside it) or from the koolreport/mcp package (bin/, scripts in cli/).
+$base = is_dir(__DIR__ . "/lib") ? __DIR__ : dirname(__DIR__);
+$scripts = is_file("$base/mcp-server.php")
+    ? array("mcp" => "mcp-server.php", "check" => "check.php", "run" => "run.php", "ai" => "ai-install.php")
+    : array("mcp" => "cli/mcp.php", "check" => "cli/check.php", "run" => "cli/run.php", "ai" => "cli/ai.php");
+
+$usage = array(
+    "mcp" => array("koolreport mcp",
+        "Start the KoolReport MCP server (stdio) for an AI assistant. Register it with the assistant, e.g.\n"
+        . "  claude mcp add koolreport -- php vendor/bin/koolreport mcp\n"
+        . "or let `koolreport ai install` write the configuration."),
+    "check" => array("koolreport check [--root <dir>] [--json] <file or dir>...",
+        "Check report code (.php) and report specs (.json) without running them: unknown classes with the class\n"
+        . "probably meant, wrong parameter shapes, version pitfalls, spec problems with their path. Exit code 1 on\n"
+        . "an error."),
+    "run" => array("koolreport run <report class file> [--params JSON] [--class Name] [--view name] [--samples N] [--project dir]",
+        "Run a report of this project and print what happened as JSON: errors and the exception, each data store's\n"
+        . "row count and columns, data stores the view uses that setup() never fills, the widgets rendered. It\n"
+        . "executes your code against your databases."),
+    "ai" => array("koolreport ai install [--agents=agents,claude,cursor,copilot] [--write] [--project dir]",
+        "Set up this project for AI coding assistants: KoolReport guidance (AGENTS.md, CLAUDE.md, the Claude Code\n"
+        . "skill, the Cursor rule, Copilot instructions) and the MCP server configuration. Without --write it only\n"
+        . "shows what it would change."),
+    "spec" => array("koolreport spec explain <spec.json> [--html]\n"
+        . "       koolreport spec inputs <spec.json>\n"
+        . "       koolreport spec eject <spec.json> <ClassName> [dir] [--framework=laravel]\n"
+        . "       koolreport spec check <spec.json>...",
+        "Report specs (koolreport/spec): explain one in plain language, list its inputs as JSON Schema, turn it\n"
+        . "into ordinary KoolReport PHP, or check it (same as koolreport check)."),
+);
+
+function koolreport_cli_help($usage, $command = null)
+{
+    if ($command !== null && isset($usage[$command])) {
+        return "usage: " . $usage[$command][0] . "\n\n" . $usage[$command][1] . "\n";
+    }
+    $text = "usage: koolreport <command> [arguments]\n\nCommands:\n";
+    foreach ($usage as $name => $u) {
+        $text .= sprintf("  %-7s %s\n", $name, strtok($u[1], "\n"));
+    }
+    return $text . "\nkoolreport help <command> shows a command's arguments.\n";
+}
+
+$args = array_slice($argv, 1);
+$command = array_shift($args);
+if ($command === null || in_array($command, array("help", "--help", "-h"), true)) {
+    echo koolreport_cli_help($usage, isset($args[0]) ? $args[0] : null);
+    exit(0);
+}
+if (!isset($usage[$command])) {
+    fwrite(STDERR, "Unknown command \"$command\".\n\n" . koolreport_cli_help($usage));
+    exit(2);
+}
+if (isset($args[0]) && in_array($args[0], array("--help", "-h"), true)) {
+    echo koolreport_cli_help($usage, $command);
+    exit(0);
+}
+
+if ($command === "spec") {
+    $sub = array_shift($args);
+    if ($sub === "check") {
+        $command = "check";
+    } elseif (in_array($sub, array("explain", "inputs", "eject"), true)) {
+        // koolreport/spec's own command, from the project's packages
+        $specBin = null;
+        foreach (array("$base/../spec/bin/koolreport-spec", getcwd() . "/vendor/koolreport/spec/bin/koolreport-spec", "$base/../../spec/bin/koolreport-spec") as $candidate) {
+            if (is_file($candidate)) {
+                $specBin = realpath($candidate);
+                break;
+            }
+        }
+        if ($specBin === null) {
+            fwrite(STDERR, "koolreport/spec is not installed in this project (composer require koolreport/spec).\n");
+            exit(1);
+        }
+        $line = escapeshellarg(PHP_BINARY) . " " . escapeshellarg($specBin) . " " . escapeshellarg($sub);
+        foreach ($args as $a) {
+            $line .= " " . escapeshellarg($a);
+        }
+        putenv("KOOLREPORT_SPEC_COMMAND=koolreport spec");   // its usage message names this command
+        $proc = proc_open($line, array(0 => STDIN, 1 => STDOUT, 2 => STDERR), $pipes);
+        exit($proc === false ? 1 : proc_close($proc));
+    } else {
+        fwrite(STDERR, koolreport_cli_help($usage, "spec"));
+        exit(2);
+    }
+}
+
+// The command's script reads $argv as if it were started on its own.
+$argv = array_merge(array("koolreport $command"), $args);
+$argc = count($argv);
+$_SERVER["argv"] = $argv;
+$_SERVER["argc"] = $argc;
+require "$base/" . $scripts[$command];

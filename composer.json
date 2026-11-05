@@ -24,9 +24,8 @@
         "koolreport/core": "The checker and class lookup answer for the KoolReport version installed in your project"
     },
     "bin": [
+        "bin/koolreport",
         "bin/koolreport-mcp",
-        "bin/koolreport-check",
-        "bin/koolreport-run",
-        "bin/koolreport-ai"
+        "bin/koolreport-check"
     ]
 }
