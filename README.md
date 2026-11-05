@@ -78,7 +78,7 @@ The server gives the assistant these tools:
 |---|---|
 | `koolreport_check` | Checks report code without running it. It flags classes that do not exist (with the class that was meant), wrong parameter shapes, export calls that name no data store, and pitfalls of specific KoolReport versions |
 | `koolreport_find_class` | Says whether a class exists in your installed version; if not, what was probably meant |
-| `koolreport_check_spec` | Validates a declarative report spec ([koolreport/spec](https://github.com/koolreport/spec)) before it runs, every problem with its path |
+| `koolreport_check_spec` | Validates a declarative report spec ([koolreport/spec](https://github.com/koolreport/spec)) before it runs, every problem with its path; pass `extensions` with the names your project registers in PHP |
 | `koolreport_spec_explain` | Says what a spec does in plain language (inputs, where each number comes from, what each chart shows), to show the person who will rely on it |
 | `koolreport_spec_inputs` | A spec's inputs as JSON Schema, with a URL example per input, so an assistant can turn "France, last quarter" into the report's URL |
 | `koolreport_spec_eject` | Turns a spec into ordinary KoolReport PHP (also a Laravel report, controller, Blade view and route) |

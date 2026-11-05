@@ -183,7 +183,7 @@ function koolreport_resources($base)
  *
  * @return array|null List of "path: message" strings; null when koolreport/spec is not installed
  */
-function koolreport_check_spec($spec, $root, $classes, $strict = false, &$warnings = null)
+function koolreport_check_spec($spec, $root, $classes, $strict = false, &$warnings = null, $extensions = array())
 {
     $warnings = array();
     $src = "$root/spec/src";
@@ -210,11 +210,21 @@ function koolreport_check_spec($spec, $root, $classes, $strict = false, &$warnin
     $format = function ($e) {
         return ($e["path"] !== "" ? $e["path"] . ": " : "") . $e["message"];
     };
+    // Names registered in PHP (steps, functions, layout sections), as {"steps": [names], ...}: the checker cannot
+    // see the registrations, so each name stands for a registered callable.
+    $options = array("strict" => $strict);
+    foreach (is_array($extensions) ? $extensions : array() as $kind => $names) {
+        foreach (in_array($kind, array("steps", "functions", "layout"), true) && is_array($names) ? $names : array() as $extension) {
+            if (is_string($extension)) {
+                $options["extensions"][$kind][$extension] = function () {};
+            }
+        }
+    }
     if (method_exists("koolreport\\spec\\Validator", "check")) {
-        $result = \koolreport\spec\Validator::check($spec, array("strict" => $strict), $classExists);
+        $result = \koolreport\spec\Validator::check($spec, $options, $classExists);
         $warnings = array_map($format, $result["warnings"]);
         return array_map($format, $result["errors"]);
     }
-    return array_map($format, \koolreport\spec\Validator::validate($spec, array("strict" => $strict), $classExists));
+    return array_map($format, \koolreport\spec\Validator::validate($spec, $options, $classExists));
 }
 

@@ -17,6 +17,8 @@
 6. Spec tools `koolreport_spec_explain`, `koolreport_spec_inputs` (JSON Schema), `koolreport_spec_eject` (also
    Laravel) and the prompt `koolreport_plan_report`. A tool that throws answers with the error instead of stopping
    the server (koolreport_check_spec stopped it on a spec with a join feeding a drill level).
+7. `koolreport_check_spec` takes `"extensions"`: the names a project registers in PHP (steps, functions, layout),
+   so a spec using them is checked as valid.
 
 ## Version 0.1.0
 1. First release: the MCP server (`koolreport_check`, `koolreport_check_spec`, `koolreport_find_class`, `koolreport_reference`) and the `koolreport-check` command.

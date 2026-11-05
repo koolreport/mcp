@@ -118,6 +118,9 @@ $tools = array(
             "properties" => array(
                 "spec" => array("description" => "The spec, as a JSON object or a JSON string"),
                 "strict" => array("type" => "boolean", "description" => "Validate for strict mode (datasets only, no JavaScript)"),
+                "extensions" => array("type" => "object", "description" => "Names the project registers in PHP (SpecReport option \"extensions\"), e.g. {\"steps\": [\"overdue\"], \"functions\": [\"vat\"], \"layout\": [\"banner\"]}, so a spec using them is checked as valid",
+                    "properties" => array("steps" => array("type" => "array", "items" => array("type" => "string")), "functions" => array("type" => "array", "items" => array("type" => "string")),
+                        "layout" => array("type" => "array", "items" => array("type" => "string")))),
             ),
             "required" => array("spec"),
         ),
@@ -295,7 +298,8 @@ function mcp_tool_call($name, $args, $classes, $namespaces, $facts, $reference)
             : array("No section matches \"$topic\"; call without a topic to list them.", false);
     case "koolreport_check_spec":
         global $root;
-        $problems = koolreport_check_spec(isset($args["spec"]) ? $args["spec"] : null, $root, $classes, !empty($args["strict"]), $warnings);
+        $problems = koolreport_check_spec(isset($args["spec"]) ? $args["spec"] : null, $root, $classes, !empty($args["strict"]), $warnings,
+            isset($args["extensions"]) && is_array($args["extensions"]) ? $args["extensions"] : array());
         if ($problems === null) {
             return array("koolreport/spec is not installed in this project (composer require koolreport/spec).", true);
         }
