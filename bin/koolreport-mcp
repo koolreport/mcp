@@ -7,6 +7,9 @@
  *   koolreport_check       check report code before running it (unknown classes with
  *                          suggestions, wrong parameter shapes, version pitfalls)
  *   koolreport_check_spec  validate a koolreport/spec report spec
+ *   koolreport_spec_explain  what a spec does, in plain language (for the person who will rely on it)
+ *   koolreport_spec_inputs   a spec's inputs as JSON Schema (to turn a person's words into URL values)
+ *   koolreport_spec_eject    a spec as ordinary KoolReport PHP (also for Laravel)
  *   koolreport_reference   read a section of the KoolReport reference (llms-full.txt)
  *   koolreport_find_class  does a class exist; if not, what was probably meant
  *   koolreport_run         run a report of this project (or fetch a local page) and say what happened:
@@ -15,6 +18,9 @@
  * koolreport_run executes the project's code against its databases, in a child process with a time
  * limit (30 s, or KOOLREPORT_RUN_TIMEOUT), and only for files inside the project (the working directory, or
  * KOOLREPORT_PROJECT). KOOLREPORT_MCP_RUN=0 turns it off (not listed, not callable).
+ *
+ * And one prompt, koolreport_plan_report: asks a person only what a report spec cannot default (measure,
+ * grain, scope, comparison, audience) and records the answers in the spec's "about".
  *
  * Classes are indexed from the project's vendor/koolreport (found from the working directory,
  * or KOOLREPORT_ROOT), so answers match the installed version.
@@ -35,6 +41,50 @@ $facts = array("lint" => $rules);
 $project = realpath(getenv("KOOLREPORT_PROJECT") ?: getcwd());
 $runner = is_file("$base/run.php") ? "$base/run.php" : "$base/bin/koolreport-run";
 $runEnabled = getenv("KOOLREPORT_MCP_RUN") !== "0";
+// The spec tools use koolreport/spec and the KoolReport classes it builds on, loaded from the installed
+// packages through the class index (library code only, never the project's own).
+spl_autoload_register(function ($class) use ($classes) {
+    $key = strtolower(ltrim($class, "\\"));
+    if (isset($classes[$key]["file"]) && is_file($classes[$key]["file"])) {
+        require_once $classes[$key]["file"];
+    }
+});
+
+$prompts = array(
+    array(
+        "name" => "koolreport_plan_report",
+        "title" => "Plan a report",
+        "description" => "Turn a person's request into a KoolReport report spec: ask only what cannot be defaulted (measure, grain, scope, comparison, audience), record the answers in the spec, check it and explain it back.",
+        "arguments" => array(array("name" => "request", "description" => "What the person asked for, in their words", "required" => true)),
+    ),
+);
+
+function mcp_plan_prompt($request)
+{
+    return "Plan a KoolReport report spec (koolreport/spec, JSON) for this request:\n\n\"" . trim($request) . "\"\n\n"
+        . "1. Before writing anything, find what the request leaves open among these five, and ask the person only about those, in one short message, each with the answer you would assume:\n"
+        . "   - Measure: what is counted or summed, with its exact definition (e.g. revenue = quantity x unit price; which statuses count).\n"
+        . "   - Grain: per day, week, month, quarter or year, or per customer, product, region, ...\n"
+        . "   - Scope: the default period, the filters the reader should be able to change (they become inputs), what is left out.\n"
+        . "   - Comparison: none, the previous period, the same period last year, or a target.\n"
+        . "   - Audience: who reads it and what they decide with it (this sets the detail and the charts).\n"
+        . "   Skip what the request already answers. Do not ask what the data can tell you: look at the tables instead.\n"
+        . "2. Write the spec. Put the person's own words in \"about\": {\"request\": ...} and record the answers there: \"purpose\" (who uses it for what, one sentence), \"definitions\" (each measure and term), \"assumptions\" (each default you chose that they did not state). Add a \"note\" to any step or input whose reason is not obvious. Make every filter they may change an input with a \"label\" (it gets a form control).\n"
+        . "3. Call koolreport_check_spec and fix every error; consider each warning.\n"
+        . "4. Call koolreport_spec_explain and show the person the explanation, asking them to confirm the definitions before they rely on the numbers.\n"
+        . "5. If people will set the inputs through an assistant, koolreport_spec_inputs gives them as JSON Schema.\n"
+        . "For the spec format, call koolreport_reference with the topic \"spec\".";
+}
+
+// A spec given as a JSON object or a JSON string
+function mcp_spec_arg($args)
+{
+    $spec = isset($args["spec"]) ? $args["spec"] : null;
+    if (is_string($spec)) {
+        $spec = json_decode($spec, true);
+    }
+    return is_array($spec) ? $spec : null;
+}
 
 $tools = array(
     array(
@@ -88,6 +138,41 @@ $tools = array(
         ),
     ),
     array(
+        "name" => "koolreport_spec_explain",
+        "description" => "Explain a KoolReport report spec in plain language: what it is for, its inputs, where each number comes from (queries, filters, steps) and what each chart and table shows. Show it to the person who asked for the report so they can confirm the definitions before relying on the numbers.",
+        "inputSchema" => array(
+            "type" => "object",
+            "properties" => array(
+                "spec" => array("description" => "The spec, as a JSON object or a JSON string"),
+                "format" => array("type" => "string", "enum" => array("markdown", "html"), "description" => "markdown (default) or html"),
+            ),
+            "required" => array("spec"),
+        ),
+    ),
+    array(
+        "name" => "koolreport_spec_inputs",
+        "description" => "A spec's inputs as JSON Schema: names, labels, types, choices, defaults, limits, and how they go in the report's URL (lists as name[]=a, date ranges as START..END or \"last quarter\", \"all\" for All). Use it to turn a person's words (\"France, last quarter\") into the report's URL values. Choices taken from data are listed only by a running report (SpecReport::describeInputs()).",
+        "inputSchema" => array(
+            "type" => "object",
+            "properties" => array("spec" => array("description" => "The spec, as a JSON object or a JSON string")),
+            "required" => array("spec"),
+        ),
+    ),
+    array(
+        "name" => "koolreport_spec_eject",
+        "description" => "Turn a spec into ordinary KoolReport PHP that a developer keeps working on: the report class, its view and an index.php; with framework \"laravel\", a report under App\\Reports using koolreport\\laravel\\Friendship, a controller, a Blade view and the route to add. Credentials are never written. Returns the files; write them where they belong.",
+        "inputSchema" => array(
+            "type" => "object",
+            "properties" => array(
+                "spec" => array("description" => "The spec, as a JSON object or a JSON string"),
+                "class" => array("type" => "string", "description" => "The report class name, e.g. SalesReport"),
+                "framework" => array("type" => "string", "enum" => array("laravel"), "description" => "Optional: laravel"),
+                "namespace" => array("type" => "string", "description" => "Optional, for Laravel: the report namespace (default App\\Reports)"),
+            ),
+            "required" => array("spec", "class"),
+        ),
+    ),
+    array(
         "name" => "koolreport_find_class",
         "description" => "Check whether a KoolReport class exists in the installed version, e.g. koolreport\\widgets\\google\\PieChart; if not, suggests the classes that were probably meant.",
         "inputSchema" => array(
@@ -101,6 +186,40 @@ $tools = array(
 function mcp_tool_call($name, $args, $classes, $namespaces, $facts, $reference)
 {
     switch ($name) {
+    case "koolreport_spec_explain":
+    case "koolreport_spec_inputs":
+    case "koolreport_spec_eject":
+        if (!class_exists("koolreport\\spec\\Explainer")) {
+            return array("koolreport/spec is not installed in this project (composer require koolreport/spec).", true);
+        }
+        $spec = mcp_spec_arg($args);
+        if ($spec === null) {
+            return array("Pass \"spec\": the spec as a JSON object or a JSON string.", true);
+        }
+        try {
+            if ($name === "koolreport_spec_explain") {
+                $format = isset($args["format"]) && $args["format"] === "html" ? "html" : "markdown";
+                return array(\koolreport\spec\Explainer::explain($spec, $format), false);
+            }
+            if ($name === "koolreport_spec_inputs") {
+                return array(json_encode(\koolreport\spec\Params::schema($spec), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), false);
+            }
+            $options = array();
+            foreach (array("framework", "namespace") as $opt) {
+                if (isset($args[$opt]) && $args[$opt] !== "") {
+                    $options[$opt] = (string) $args[$opt];
+                }
+            }
+            $files = \koolreport\spec\Ejector::eject($spec, isset($args["class"]) ? (string) $args["class"] : "", $options);
+        } catch (\koolreport\spec\SpecException $e) {
+            return array("The spec is not valid (koolreport_check_spec lists every problem):\n" . $e->getMessage(), true);
+        }
+        $text = array();
+        foreach ($files as $file => $code) {
+            $text[] = $file === "routes" ? "Add to routes/web.php:\n$code" : "File: $file\n```" . (substr($file, -4) === ".php" ? "php" : "") . "\n" . rtrim($code) . "\n```";
+        }
+        $text[] = "Data source credentials are not written: fill them in" . (isset($options["framework"]) ? " (with Laravel, Friendship uses the app's database connections)." : ".");
+        return array(implode("\n\n", $text), false);
     case "koolreport_run":
         global $project, $runner, $runEnabled;
         if (!$runEnabled) {
@@ -226,7 +345,7 @@ while (($line = fgets(STDIN)) !== false) {
     case "initialize":
         $result = array(
             "protocolVersion" => isset($msg["params"]["protocolVersion"]) ? $msg["params"]["protocolVersion"] : "2025-06-18",
-            "capabilities" => array("tools" => new stdClass()),
+            "capabilities" => array("tools" => new stdClass(), "prompts" => new stdClass()),
             "serverInfo" => array("name" => "koolreport", "version" => "0.1.0"),
             "instructions" => "Before running KoolReport report code you wrote, call koolreport_check with its files, then koolreport_run to see its errors and data. Use koolreport_find_class when unsure of a namespace, and koolreport_reference for recipes.",
         );
@@ -248,12 +367,29 @@ while (($line = fgets(STDIN)) !== false) {
         $result = array("resourceTemplates" => array());
         break;
     case "prompts/list":
-        $result = array("prompts" => array());
+        $result = array("prompts" => $prompts);
+        break;
+    case "prompts/get":
+        $name = isset($msg["params"]["name"]) ? $msg["params"]["name"] : "";
+        $request = isset($msg["params"]["arguments"]["request"]) ? (string) $msg["params"]["arguments"]["request"] : "";
+        if ($name !== "koolreport_plan_report") {
+            $error = array("code" => -32602, "message" => "Unknown prompt: $name");
+        } elseif (trim($request) === "") {
+            $error = array("code" => -32602, "message" => "The prompt needs the argument \"request\"");
+        } else {
+            $result = array("description" => $prompts[0]["description"],
+                "messages" => array(array("role" => "user", "content" => array("type" => "text", "text" => mcp_plan_prompt($request)))));
+        }
         break;
     case "tools/call":
         $name = isset($msg["params"]["name"]) ? $msg["params"]["name"] : "";
         $args = isset($msg["params"]["arguments"]) ? $msg["params"]["arguments"] : array();
-        list($text, $isError) = mcp_tool_call($name, $args, $classes, $namespaces, $facts, $reference);
+        // A tool that throws answers with the error; the server keeps running.
+        try {
+            list($text, $isError) = mcp_tool_call($name, $args, $classes, $namespaces, $facts, $reference);
+        } catch (\Throwable $e) {
+            list($text, $isError) = array("The tool failed: " . get_class($e) . ": " . $e->getMessage(), true);
+        }
         // Optional call log (KOOLREPORT_MCP_LOG=<file>), used by the eval to see which tools ran.
         if (getenv("KOOLREPORT_MCP_LOG")) {
             file_put_contents(getenv("KOOLREPORT_MCP_LOG"), json_encode(array(

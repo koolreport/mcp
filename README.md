@@ -72,15 +72,22 @@ These formats are the ones each tool documents at the time of writing; check its
 not load. Web chat apps (ChatGPT, Claude.ai in the browser) connect to hosted MCP servers only, so they
 cannot use this local server. Use `koolreport-check` there or point them at the reference below.
 
-The server gives the assistant five tools:
+The server gives the assistant these tools:
 
 | tool | what it does |
 |---|---|
 | `koolreport_check` | Checks report code without running it. It flags classes that do not exist (with the class that was meant), wrong parameter shapes, export calls that name no data store, and pitfalls of specific KoolReport versions |
 | `koolreport_find_class` | Says whether a class exists in your installed version; if not, what was probably meant |
 | `koolreport_check_spec` | Validates a declarative report spec ([koolreport/spec](https://github.com/koolreport/spec)) before it runs, every problem with its path |
+| `koolreport_spec_explain` | Says what a spec does in plain language (inputs, where each number comes from, what each chart shows), to show the person who will rely on it |
+| `koolreport_spec_inputs` | A spec's inputs as JSON Schema, with a URL example per input, so an assistant can turn "France, last quarter" into the report's URL |
+| `koolreport_spec_eject` | Turns a spec into ordinary KoolReport PHP (also a Laravel report, controller, Blade view and route) |
 | `koolreport_reference` | Returns sections of the KoolReport reference (data sources, processes, widgets, pivot, inputs, Excel export, ...) |
 | `koolreport_run` | Runs a report of your project and says what happened: PHP errors and exceptions with the line in your code, each data store's row count and columns, data stores the view uses that `setup()` never fills, the widgets rendered. Or fetches a page from your local dev server (`url`, localhost only). A Laravel app is booted first |
+
+And one prompt, `koolreport_plan_report`: from a person's request it asks only what a report spec cannot default
+(measure, grain, scope, comparison, audience), writes the spec with the answers recorded in it, checks it and
+explains it back.
 
 Classes are read from your project's `vendor/koolreport`, so the answers match the version you have
 installed, Pro packages included. The server runs locally over stdio and sends nothing anywhere itself; what a

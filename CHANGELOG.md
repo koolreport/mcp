@@ -14,6 +14,9 @@
 5. `vendor/bin/koolreport-ai install [--write]`: writes the KoolReport guidance (AGENTS.md, CLAUDE.md, Copilot
    instructions, between markers), the Claude Code skill, the Cursor rule and the MCP config (.mcp.json,
    .cursor/mcp.json, .vscode/mcp.json) for the assistants a project uses; with Laravel Boost, only the MCP config.
+6. Spec tools `koolreport_spec_explain`, `koolreport_spec_inputs` (JSON Schema), `koolreport_spec_eject` (also
+   Laravel) and the prompt `koolreport_plan_report`. A tool that throws answers with the error instead of stopping
+   the server (koolreport_check_spec stopped it on a spec with a join feeding a drill level).
 
 ## Version 0.1.0
 1. First release: the MCP server (`koolreport_check`, `koolreport_check_spec`, `koolreport_find_class`, `koolreport_reference`) and the `koolreport-check` command.
