@@ -7,6 +7,27 @@ KoolReport reports that work the first time. Install it in a project that uses K
 composer require --dev koolreport/mcp
 ```
 
+## Set up your assistants in one step
+
+```bash
+vendor/bin/koolreport-ai install            # shows what it would change
+vendor/bin/koolreport-ai install --write    # writes it
+```
+
+It writes the KoolReport guidance and this MCP server's config for the assistants your project uses:
+AGENTS.md (read by Codex, Cursor, Copilot and others), CLAUDE.md, the Claude Code skill (`.claude/skills/koolreport`)
+and `.mcp.json`, the Cursor rule and `.cursor/mcp.json`, Copilot's `.github/copilot-instructions.md` and
+`.vscode/mcp.json`. Which ones: AGENTS.md always, the others when the project already has their files, or name
+them with `--agents=agents,claude,cursor,copilot`.
+
+- Guidance goes between `koolreport-guidelines` markers; your own text in those files is never changed, and
+  running it again after an update replaces only that block.
+- MCP config files get one `koolreport` server; other servers are kept, and a file that is not valid JSON is
+  left alone.
+- In a Laravel app with Laravel Boost, run `php artisan boost:install` and select koolreport/pro (or
+  koolreport/laravel) for the guidance; `koolreport-ai` then adds only the MCP config.
+- Codex CLI and Gemini CLI keep MCP servers in your user config: the command prints the lines to add.
+
 ## Use it with an assistant
 
 The server speaks the open Model Context Protocol over stdio, so it works with any assistant that can run a

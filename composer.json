@@ -26,6 +26,7 @@
     "bin": [
         "bin/koolreport-mcp",
         "bin/koolreport-check",
-        "bin/koolreport-run"
+        "bin/koolreport-run",
+        "bin/koolreport-ai"
     ]
 }

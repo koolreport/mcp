@@ -11,6 +11,9 @@
    errors and exceptions (with the line in the project's code), data stores (rows, columns, optional samples),
    data stores the view uses that setup never fills, and the widgets rendered; boots a Laravel app first; or
    fetches a localhost page. `KOOLREPORT_MCP_RUN=0` turns it off, `KOOLREPORT_RUN_TIMEOUT` sets the limit.
+5. `vendor/bin/koolreport-ai install [--write]`: writes the KoolReport guidance (AGENTS.md, CLAUDE.md, Copilot
+   instructions, between markers), the Claude Code skill, the Cursor rule and the MCP config (.mcp.json,
+   .cursor/mcp.json, .vscode/mcp.json) for the assistants a project uses; with Laravel Boost, only the MCP config.
 
 ## Version 0.1.0
 1. First release: the MCP server (`koolreport_check`, `koolreport_check_spec`, `koolreport_find_class`, `koolreport_reference`) and the `koolreport-check` command.

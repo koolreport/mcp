@@ -257,7 +257,8 @@ while (($line = fgets(STDIN)) !== false) {
         // Optional call log (KOOLREPORT_MCP_LOG=<file>), used by the eval to see which tools ran.
         if (getenv("KOOLREPORT_MCP_LOG")) {
             file_put_contents(getenv("KOOLREPORT_MCP_LOG"), json_encode(array(
-                "tool" => $name, "error" => $isError, "problems" => $name === "koolreport_check" ? substr_count($text, ": error:") : null,
+                "tool" => $name, "error" => $isError, "problems" => $name === "koolreport_check" ? substr_count($text, ": error:")
+                    : ($name === "koolreport_run" ? (int) ($isError || strpos($text, ": PROBLEMS") !== false) : null),
             )) . "\n", FILE_APPEND);
         }
         $result = array("content" => array(array("type" => "text", "text" => $text)), "isError" => $isError);
