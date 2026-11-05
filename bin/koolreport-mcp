@@ -3,11 +3,18 @@
 /**
  * KoolReport MCP server (stdio, JSON-RPC 2.0, no dependencies).
  *
- * Gives an AI coding assistant three tools:
+ * Gives an AI coding assistant these tools:
  *   koolreport_check       check report code before running it (unknown classes with
  *                          suggestions, wrong parameter shapes, version pitfalls)
+ *   koolreport_check_spec  validate a koolreport/spec report spec
  *   koolreport_reference   read a section of the KoolReport reference (llms-full.txt)
  *   koolreport_find_class  does a class exist; if not, what was probably meant
+ *   koolreport_run         run a report of this project (or fetch a local page) and say what happened:
+ *                          errors, data stores with row counts and columns, widgets rendered
+ *
+ * koolreport_run executes the project's code against its databases, in a child process with a time
+ * limit (30 s, or KOOLREPORT_RUN_TIMEOUT), and only for files inside the project (the working directory, or
+ * KOOLREPORT_PROJECT). KOOLREPORT_MCP_RUN=0 turns it off (not listed, not callable).
  *
  * Classes are indexed from the project's vendor/koolreport (found from the working directory,
  * or KOOLREPORT_ROOT), so answers match the installed version.
@@ -19,11 +26,15 @@
 // Runs from tools/llms (lib/ beside it) or from the koolreport/mcp package (bin/, lib/ one level up).
 $base = is_dir(__DIR__ . "/lib") ? __DIR__ : dirname(__DIR__);
 require "$base/lib/Checker.php";
+require "$base/lib/Runner.php";
 
-$root = getenv("KOOLREPORT_ROOT") ?: koolreport_find_install(getcwd());
+$root = getenv("KOOLREPORT_ROOT") ? koolreport_root(getenv("KOOLREPORT_ROOT")) : koolreport_find_install(getcwd());
 list($classes, $namespaces) = koolreport_class_index(koolreport_package_dirs($root));
 list($rules, $reference) = koolreport_resources($base);
 $facts = array("lint" => $rules);
+$project = realpath(getenv("KOOLREPORT_PROJECT") ?: getcwd());
+$runner = is_file("$base/run.php") ? "$base/run.php" : "$base/bin/koolreport-run";
+$runEnabled = getenv("KOOLREPORT_MCP_RUN") !== "0";
 
 $tools = array(
     array(
@@ -62,6 +73,21 @@ $tools = array(
         ),
     ),
     array(
+        "name" => "koolreport_run",
+        "description" => "Run a KoolReport report of this project and see what it does: PHP errors and exceptions (with the line in your code), each data store's row count and columns, data stores the view uses that setup() never fills, and the widgets rendered. It executes your local code against your databases. Give \"file\" (the report class file) with the \"params\" the page passes to the report; or \"url\" (a page on localhost) to fetch it from your dev server (no JavaScript). Use it after koolreport_check, and to compare numbers with what was asked.",
+        "inputSchema" => array(
+            "type" => "object",
+            "properties" => array(
+                "file" => array("type" => "string", "description" => "The report class file, relative to the project root, e.g. app/Reports/SalesReport.php"),
+                "params" => array("type" => "object", "description" => "The report's params, as the page passes them (also put in \$_GET for input bindings)"),
+                "view" => array("type" => "string", "description" => "The view to render, if not ClassName.view.php"),
+                "class" => array("type" => "string", "description" => "The report class, if the file has more than one"),
+                "samples" => array("type" => "integer", "description" => "Sample rows per data store to include (0-20, default 0). Rows are your data and go to the model."),
+                "url" => array("type" => "string", "description" => "Instead of file: a page on localhost / 127.0.0.1 to fetch"),
+            ),
+        ),
+    ),
+    array(
         "name" => "koolreport_find_class",
         "description" => "Check whether a KoolReport class exists in the installed version, e.g. koolreport\\widgets\\google\\PieChart; if not, suggests the classes that were probably meant.",
         "inputSchema" => array(
@@ -75,6 +101,30 @@ $tools = array(
 function mcp_tool_call($name, $args, $classes, $namespaces, $facts, $reference)
 {
     switch ($name) {
+    case "koolreport_run":
+        global $project, $runner, $runEnabled;
+        if (!$runEnabled) {
+            return array("koolreport_run is turned off for this server (KOOLREPORT_MCP_RUN=0).", true);
+        }
+        if (!empty($args["url"])) {
+            return koolreport_run_text(koolreport_fetch_page((string) $args["url"], $project), $project);
+        }
+        $file = isset($args["file"]) ? (string) $args["file"] : "";
+        $path = $file === "" ? false : realpath($file[0] === "/" ? $file : "$project/$file");
+        if ($path === false || !is_file($path)) {
+            return array("Give \"file\": the report class file, relative to the project root $project (or \"url\" for a local page).", true);
+        }
+        if (strpos($path, "$project/") !== 0 || strpos($path, "$project/vendor/") === 0) {
+            return array("Only report files of this project ($project) can be run.", true);
+        }
+        $cli = array($path, "--project", $project, "--params", json_encode(isset($args["params"]) && is_array($args["params"]) ? $args["params"] : new stdClass()));
+        foreach (array("view", "class", "samples") as $opt) {
+            if (isset($args[$opt]) && $args[$opt] !== "") {
+                $cli[] = "--$opt";
+                $cli[] = (string) $args[$opt];
+            }
+        }
+        return koolreport_run_text(koolreport_run_report($runner, $project, $cli, (int) getenv("KOOLREPORT_RUN_TIMEOUT") ?: 30), $project);
     case "koolreport_check":
         $files = isset($args["files"]) && is_array($args["files"]) ? $args["files"] : array();
         if (!$files) {
@@ -178,14 +228,16 @@ while (($line = fgets(STDIN)) !== false) {
             "protocolVersion" => isset($msg["params"]["protocolVersion"]) ? $msg["params"]["protocolVersion"] : "2025-06-18",
             "capabilities" => array("tools" => new stdClass()),
             "serverInfo" => array("name" => "koolreport", "version" => "0.1.0"),
-            "instructions" => "Before running KoolReport report code you wrote, call koolreport_check with its files. Use koolreport_find_class when unsure of a namespace, and koolreport_reference for recipes.",
+            "instructions" => "Before running KoolReport report code you wrote, call koolreport_check with its files, then koolreport_run to see its errors and data. Use koolreport_find_class when unsure of a namespace, and koolreport_reference for recipes.",
         );
         break;
     case "ping":
         $result = new stdClass();
         break;
     case "tools/list":
-        $result = array("tools" => $tools);
+        $result = array("tools" => array_values(array_filter($tools, function ($t) use ($runEnabled) {
+            return $runEnabled || $t["name"] !== "koolreport_run";
+        })));
         break;
     // This server has only tools, but some clients list resources and prompts at startup
     // and report "method not found" as a failure, so answer with empty lists.

@@ -2,7 +2,7 @@
 
 > KoolReport is an open-source PHP reporting framework (koolreport/core on Packagist; PHP 7.0 or newer, tested up to 8.5) with a commercial Pro bundle (koolreport/pro) of extra widgets and features. A report is a PHP class that pipes data from data sources through processes into data stores, plus a view file that renders widgets (tables, charts, pivot tables, inputs) from those data stores. Current version: 6.8.0 (core and Pro).
 
-This is the complete reference for writing KoolReport code. Generated 2026-11-04 from the KoolReport sources; class and method names in it are checked against the code.
+This is the complete reference for writing KoolReport code. Generated 2026-11-05 from the KoolReport sources; class and method names in it are checked against the code.
 
 ## Install
 
@@ -617,6 +617,87 @@ There is no `sum($column, $alias)` form and no `QueryBuilderEnabled` trait.
 
 `DataStore::get($row, $column)` reads one cell; `->sum("col")`, `->avg("col")`, `->count()`,
 `->min()`, `->max()` aggregate a whole store.
+
+## Laravel (koolreport/laravel)
+
+`koolreport/laravel` (free, included in koolreport/pro) connects reports to Laravel. One trait,
+`\koolreport\laravel\Friendship`, makes every connection in `config/database.php` a data source under its
+name (`$this->src("mysql")`) and serves widget assets from `public/koolreport_assets`. A report that only uses
+the app's connections needs no `settings()`; other sources (CSV, arrays) still go in `settings()`.
+
+Reports go in `app/Reports` with the view file next to the class. Inputs come from the request as the
+report's params and are bound into SQL, never concatenated:
+
+```php
+<?php
+namespace App\Reports;
+
+class OrdersReport extends \koolreport\KoolReport
+{
+    use \koolreport\laravel\Friendship;
+    use \koolreport\excel\ExcelExportable;   // only for Excel downloads (KoolReport Pro)
+
+    protected function setup()
+    {
+        $this->src("mysql")
+            ->query("SELECT id, status, amount FROM orders WHERE status = :status")
+            ->params(array(":status" => $this->params["status"]))
+            ->pipe($this->dataStore("orders"));
+    }
+}
+```
+
+`app/Reports/OrdersReport.view.php` creates widgets as usual (`Table::create(array("dataSource" => $this->dataStore("orders")))`).
+The controller runs the report and returns a view or a download:
+
+```php
+<?php
+namespace App\Http\Controllers;
+
+use App\Reports\OrdersReport;
+use Illuminate\Http\Request;
+
+class OrdersReportController extends Controller
+{
+    public function show(Request $request)
+    {
+        $report = new OrdersReport(array("status" => $request->query("status", "Shipped")));
+        $report->run();
+        return view("reports.orders", array("report" => $report));
+    }
+
+    public function excel(Request $request)
+    {
+        $report = new OrdersReport(array("status" => $request->query("status", "Shipped")));
+        $path = sys_get_temp_dir() . "/" . uniqid("orders", true) . ".xlsx";
+        $report->run()->exportToExcel(array("dataStores" => array("orders" => array())))->saveAs($path);
+        return response()->download($path, "orders.xlsx")->deleteFileAfterSend();
+    }
+}
+```
+
+`resources/views/reports/orders.blade.php` (inside the app's layout if it has one):
+
+```blade
+<div class="report">
+    {!! $report->render(true) !!}
+</div>
+```
+
+Routes: `Route::get('/reports/orders', [OrdersReportController::class, 'show']);` and the same for `excel`.
+
+- Print the report with `{!! $report->render(true) !!}` (or `<?php $report->render(); ?>` inside the Blade view).
+  `{{ $report->render(true) }}` escapes the HTML and shows the report as text.
+- Do not call `$report->render()` in a controller and then return a view: it echoes the report before the
+  page's `<!DOCTYPE html>`. Return a view, or `response($report->render(true))`.
+- Without Friendship a report has only the sources in its own `settings()`; `$this->src("mysql")` then fails with
+  "There is no source available".
+- Do not set `"assets"` or redefine the app's connections in `settings()`: Friendship provides both. A custom
+  assets path that does not exist yet fails with "Report's assets folder not existed".
+- Downloads: `saveAs($path)` then `response()->download(...)->deleteFileAfterSend()` keeps the download a Laravel
+  response. `toBrowser()` also sends the file, but by writing headers and output itself, outside the response.
+- koolreport/inputs forms: GETBinding needs nothing more. A POST form (POSTBinding) on a `web` route must carry the
+  CSRF token, e.g. `<input type="hidden" name="_token" value="<?php echo csrf_token(); ?>">` in the report view.
 
 ## Common mistakes
 

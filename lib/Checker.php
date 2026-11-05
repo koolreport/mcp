@@ -38,6 +38,8 @@ function koolreport_check_sources($files, $classes, $namespaces, $lint)
             '/["\']\\\\{0,2}(koolreport(?:\\\\{1,2}\w+)+)["\']/i',
         );
         $seen = array();
+        // A use statement after the class declaration is a trait use: an unknown trait is fatal when the class loads.
+        $classAt = preg_match('/^\s*(?:abstract\s+|final\s+)?class\s+\w+/mi', $source, $cm, PREG_OFFSET_CAPTURE) ? $cm[0][1] : null;
         foreach ($patterns as $pattern) {
             if (!preg_match_all($pattern, $source, $mm, PREG_OFFSET_CAPTURE)) {
                 continue;
@@ -52,7 +54,7 @@ function koolreport_check_sources($files, $classes, $namespaces, $lint)
                 $suggestions = koolreport_suggest($classes, $fq);
                 // A use statement whose short name is never used again fails nothing at runtime.
                 $short = substr($fq, strrpos($fq, "\\") + 1);
-                $unused = $pattern === $patterns[0]
+                $unused = $pattern === $patterns[0] && ($classAt === null || $hit[1] < $classAt)
                     && preg_match_all('/\\b' . preg_quote($short, "/") . '\\b/', $all) <= 1;
                 $findings[] = array(
                     "file" => $name, "line" => $lineOf($source, $hit[1]), "level" => $unused ? "warning" : "error",
@@ -108,6 +110,19 @@ function koolreport_check_sources($files, $classes, $namespaces, $lint)
         return array($a["level"] !== "error", $a["file"], $a["line"]) <=> array($b["level"] !== "error", $b["file"], $b["line"]);
     });
     return $findings;
+}
+
+/**
+ * The directory holding KoolReport package folders for a root given by the user: that directory
+ * itself (vendor/koolreport or the dev tree) or the project above it (e.g. a Laravel app).
+ *
+ * @param string $dir
+ *
+ * @return string
+ */
+function koolreport_root($dir)
+{
+    return is_file("$dir/core/composer.json") ? realpath($dir) : koolreport_find_install($dir);
 }
 
 /**

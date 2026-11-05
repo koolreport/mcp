@@ -51,7 +51,7 @@ These formats are the ones each tool documents at the time of writing; check its
 not load. Web chat apps (ChatGPT, Claude.ai in the browser) connect to hosted MCP servers only, so they
 cannot use this local server. Use `koolreport-check` there or point them at the reference below.
 
-The server gives the assistant four tools:
+The server gives the assistant five tools:
 
 | tool | what it does |
 |---|---|
@@ -59,9 +59,17 @@ The server gives the assistant four tools:
 | `koolreport_find_class` | Says whether a class exists in your installed version; if not, what was probably meant |
 | `koolreport_check_spec` | Validates a declarative report spec ([koolreport/spec](https://github.com/koolreport/spec)) before it runs, every problem with its path |
 | `koolreport_reference` | Returns sections of the KoolReport reference (data sources, processes, widgets, pivot, inputs, Excel export, ...) |
+| `koolreport_run` | Runs a report of your project and says what happened: PHP errors and exceptions with the line in your code, each data store's row count and columns, data stores the view uses that `setup()` never fills, the widgets rendered. Or fetches a page from your local dev server (`url`, localhost only). A Laravel app is booted first |
 
 Classes are read from your project's `vendor/koolreport`, so the answers match the version you have
-installed, Pro packages included. Nothing is sent anywhere: the server runs locally over stdio.
+installed, Pro packages included. The server runs locally over stdio and sends nothing anywhere itself; what a
+tool returns goes to your assistant (and so to its model provider).
+
+**About `koolreport_run`:** it executes your project's code against your databases, like opening the page. It
+runs in a separate PHP process with a 30-second limit (`KOOLREPORT_RUN_TIMEOUT`), only for files inside the
+project, and returns row counts and column names; data rows only when the assistant asks for samples (up to 20
+per data store). Use it on your own development machine. To turn it off, start the server with
+`KOOLREPORT_MCP_RUN=0`.
 
 ## Check code from the command line
 
@@ -72,6 +80,12 @@ vendor/bin/koolreport-check src/Reports
 ```
 
 It also validates report specs (`.json` files with a `layout`) when koolreport/spec is installed.
+
+Run a report the same way the `koolreport_run` tool does (JSON out):
+
+```bash
+vendor/bin/koolreport-run app/Reports/SalesReport.php --params '{"year": 2024}' --samples 3
+```
 
 The exit code is 1 when there is an error, so it can run in CI.
 

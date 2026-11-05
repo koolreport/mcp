@@ -3,7 +3,7 @@
 /**
  * Check KoolReport report code without running it.
  *
- *   php check.php [--root <dir with koolreport packages>] [--json] <file or dir>...
+ *   php check.php [--root <project or dir with koolreport packages>] [--json] <file or dir>...
  *
  * Finds classes that do not exist (with "did you mean" suggestions), export targets that are
  * not data stores, and the version pitfalls listed under "lint" in facts.php. Exit code 1 when
@@ -52,7 +52,7 @@ foreach ($paths as $path) {
     }
 }
 
-$root = $root ?: koolreport_find_install($paths[0]);
+$root = $root !== null ? koolreport_root($root) : koolreport_find_install($paths[0]);
 list($classes, $namespaces) = koolreport_class_index(koolreport_package_dirs($root));
 list($rules) = koolreport_resources($base);
 // .json files that look like report specs are validated with koolreport/spec; the rest is PHP.

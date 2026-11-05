@@ -113,6 +113,33 @@
         "message": "Join processes are not piped into: build them from both sources, $join = new Join($left, $right, array(\"leftKey\" => \"rightKey\")), then $join->pipe(...)."
     },
     {
+        "id": "no-datasources",
+        "level": "error",
+        "pattern": "/->src\\(\\s*[\"']/",
+        "requires": "/extends\\s+\\\\?koolreport\\\\KoolReport\\b/",
+        "unless": "/Friendship|[\"']dataSources[\"']/",
+        "message": "This report has no data sources, so ->src(\"...\") fails with \"There is no source available\". In Laravel add use \\koolreport\\laravel\\Friendship; (the app's database connections become sources); otherwise return \"dataSources\" from settings()."
+    },
+    {
+        "id": "blade-escaped-render",
+        "level": "error",
+        "pattern": "/\\{\\{\\s*\\$\\w+->render\\(/",
+        "message": "{{ }} escapes the report's HTML, so the page shows it as text. Use {!! $report->render(true) !!}."
+    },
+    {
+        "id": "friendship-custom-assets",
+        "level": "warning",
+        "pattern": "/[\"']assets[\"']\\s*=>/",
+        "requires": "/Friendship/",
+        "message": "With koolreport\\laravel\\Friendship, leave \"assets\" out: Friendship serves them from public/koolreport_assets and creates that folder only when \"assets\" is not set, so a fresh app fails with \"Report's assets folder not existed\" once a widget renders through the report."
+    },
+    {
+        "id": "render-before-view",
+        "level": "warning",
+        "pattern": "/->render\\(\\s*\\)\\s*;[^}]*?return\\s+(view|response)\\s*\\(/s",
+        "message": "render() echoes the report at once, before the response returned here (in Laravel: before the page's <!DOCTYPE html>). Return a view that prints {!! $report->render(true) !!}, or response($report->render(true))."
+    },
+    {
         "id": "fillnull-shape",
         "level": "warning",
         "pattern": "/FillNull\\s*\\(\\s*(array\\(|\\[)\\s*[\"'](?!newValue|targetValue|targetColumns|excludedColumns|targetColumnType)\\w+[\"']\\s*=>/",
