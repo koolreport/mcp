@@ -10,9 +10,7 @@
  * guidance comes from `php artisan boost:install`; this adds only the MCP config.
  */
 
-// Runs from tools/llms (lib/ beside it) or from the koolreport/mcp package (cli/, lib/ one level up).
-$base = is_dir(__DIR__ . "/lib") ? __DIR__ : dirname(__DIR__);
-require "$base/lib/Installer.php";
+require __DIR__ . "/../lib/Installer.php";
 
 $args = array_slice($argv, 1);
 $command = array_shift($args);
@@ -34,12 +32,16 @@ if ($command !== "install" || !is_dir($project)) {
     fwrite(STDERR, "usage: koolreport ai install [--agents=agents,claude,cursor,copilot] [--write] [--project dir]\n");
     exit(2);
 }
+if ($named !== null && !array_intersect($named, array("agents", "claude", "cursor", "copilot"))) {
+    fwrite(STDERR, "--agents takes one or more of: agents, claude, cursor, copilot\n");
+    exit(2);
+}
 $project = realpath($project);
 if (!is_file("$project/composer.json")) {
     fwrite(STDERR, "$project has no composer.json: run this from the project root (where vendor/ is), or pass --project\n");
     exit(2);
 }
-$sources = koolreport_install_sources($base);
+$sources = koolreport_install_sources();
 if ($sources === null) {
     fwrite(STDERR, "The assistant files are missing from this installation (resources/assistant).\n");
     exit(1);

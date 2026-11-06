@@ -10,9 +10,7 @@
  * vendor/koolreport above the first path, else from the dev tree.
  */
 
-// Runs from tools/llms (lib/ beside it) or from the koolreport/mcp package (cli/, lib/ one level up).
-$base = is_dir(__DIR__ . "/lib") ? __DIR__ : dirname(__DIR__);
-require "$base/lib/Checker.php";
+require __DIR__ . "/../lib/Checker.php";
 
 $args = array_slice($argv, 1);
 $json = false;
@@ -21,7 +19,7 @@ $paths = array();
 for ($i = 0; $i < count($args); $i++) {
     if ($args[$i] === "--json") {
         $json = true;
-    } elseif ($args[$i] === "--root") {
+    } elseif ($args[$i] === "--root" && isset($args[$i + 1])) {
         $root = $args[++$i];
     } else {
         $paths[] = $args[$i];
@@ -57,36 +55,15 @@ foreach ($paths as $path) {
     }
 }
 
-$root = $root !== null ? koolreport_root($root) : koolreport_find_install($paths[0]);
-list($classes, $namespaces) = koolreport_class_index(koolreport_package_dirs($root));
-list($rules) = koolreport_resources($base);
-// .json files that look like report specs are validated with koolreport/spec; the rest is PHP.
-$php = array();
-$findings = array();
-foreach ($files as $name => $source) {
-    if (substr($name, -5) !== ".json") {
-        $php[$name] = $source;
-        continue;
-    }
-    $decoded = json_decode($source, true);
-    if (!is_array($decoded) || !isset($decoded["layout"])) {
-        continue;
-    }
-    $problems = koolreport_check_spec($decoded, $root, $classes, false, $warnings);
-    foreach ($problems === null ? array("koolreport/spec is not installed") : $problems as $p) {
-        $findings[] = array("file" => $name, "line" => 1, "level" => "error", "rule" => "spec", "message" => $p);
-    }
-    foreach ($warnings as $p) {
-        $findings[] = array("file" => $name, "line" => 1, "level" => "warning", "rule" => "spec", "message" => $p);
-    }
-}
-$findings = array_merge($findings, koolreport_check_sources($php, $classes, $namespaces, $rules));
+list($root, $classes, $namespaces) = koolreport_index($paths[0], $root);
+list($rules) = koolreport_resources();
+$findings = koolreport_check_files($files, $root, $classes, $namespaces, $rules);
 
 if ($json) {
     echo json_encode(array("root" => $root, "classes" => count($classes), "findings" => $findings), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES), "\n";
 } else {
     foreach ($findings as $f) {
-        printf("%s:%d: %s [%s] %s\n", $f["file"], $f["line"], $f["level"], $f["rule"], $f["message"]);
+        echo koolreport_finding_text($f), "\n";
     }
     if (!$findings) {
         echo "No problems found (" . count($classes) . " classes indexed from $root).\n";

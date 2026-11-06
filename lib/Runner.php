@@ -21,10 +21,12 @@ function koolreport_run_report($runner, $project, $args, $timeout = 30)
     foreach ($args as $arg) {
         $command .= " " . escapeshellarg($arg);
     }
-    $proc = proc_open($command, array(1 => array("pipe", "w"), 2 => array("pipe", "w")), $pipes, $project);
+    // Its own input, closed at once: inheriting the server's would hand it the JSON-RPC stream
+    $proc = proc_open($command, array(0 => array("pipe", "r"), 1 => array("pipe", "w"), 2 => array("pipe", "w")), $pipes, $project);
     if (!is_resource($proc)) {
         return array("crash" => "could not start PHP");
     }
+    fclose($pipes[0]);
     $out = $err = "";
     $deadline = microtime(true) + $timeout;
     $open = array(1 => $pipes[1], 2 => $pipes[2]);

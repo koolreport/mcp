@@ -15,11 +15,7 @@
  * vendor/bin/koolreport; the spec commands are koolreport/spec's (vendor/bin/koolreport-spec).
  */
 
-// Runs from tools/llms (scripts beside it) or from the koolreport/mcp package (bin/, scripts in cli/).
-$base = is_dir(__DIR__ . "/lib") ? __DIR__ : dirname(__DIR__);
-$scripts = is_file("$base/mcp-server.php")
-    ? array("mcp" => "mcp-server.php", "check" => "check.php", "run" => "run.php", "ai" => "ai-install.php")
-    : array("mcp" => "cli/mcp.php", "check" => "cli/check.php", "run" => "cli/run.php", "ai" => "cli/ai.php");
+$base = dirname(__DIR__);
 
 $usage = array(
     "mcp" => array("koolreport mcp",
@@ -80,7 +76,7 @@ if ($command === "spec") {
     } elseif (in_array($sub, array("explain", "inputs", "eject"), true)) {
         // koolreport/spec's own command, from the project's packages
         $specBin = null;
-        foreach (array("$base/../spec/bin/koolreport-spec", getcwd() . "/vendor/koolreport/spec/bin/koolreport-spec", "$base/../../spec/bin/koolreport-spec") as $candidate) {
+        foreach (array("$base/../spec/bin/koolreport-spec", getcwd() . "/vendor/koolreport/spec/bin/koolreport-spec") as $candidate) {
             if (is_file($candidate)) {
                 $specBin = realpath($candidate);
                 break;
@@ -108,4 +104,4 @@ $argv = array_merge(array("koolreport $command"), $args);
 $argc = count($argv);
 $_SERVER["argv"] = $argv;
 $_SERVER["argc"] = $argc;
-require "$base/" . $scripts[$command];
+require "$base/cli/$command.php";

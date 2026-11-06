@@ -1,7 +1,7 @@
 <?php
 /**
  * Static index of the classes, traits and interfaces in KoolReport packages, shared by build.php
- * (llms.txt generation and validation) and check.php / mcp-server.php (report checking).
+ * (tools/llms: llms.txt generation and validation) and cli/check.php / cli/mcp.php (report checking).
  *
  * Static on purpose: no autoloading, because some packages need PHP extensions or a newer PHP
  * than the one running the tool.
@@ -35,13 +35,12 @@ function koolreport_package_dirs($dir)
 /**
  * Index the classes in the given packages
  *
- * @param array  $packageDirs package => directory
- * @param string $base        Prefix stripped from file paths in the index
+ * @param array $packageDirs package => directory
  *
  * @return array array($classes, $namespaces): lower fqcn => [name, file, package, kind, abstract,
  *               parent (lower fqcn|null), traits, methods]; lower namespace => true
  */
-function koolreport_class_index($packageDirs, $base = "")
+function koolreport_class_index($packageDirs)
 {
     $classes = array();
     $namespaces = array();
@@ -97,7 +96,7 @@ function koolreport_class_index($packageDirs, $base = "")
                 $path = $file->getPathname();
                 $classes[strtolower($fq)] = array(
                     "name" => $fq,
-                    "file" => $base !== "" && strpos($path, $base) === 0 ? substr($path, strlen($base) + 1) : $path,
+                    "file" => $path,
                     "package" => $package,
                     "kind" => strtolower($c[2]),
                     "abstract" => strtolower(trim($c[1])) === "abstract",
@@ -201,4 +200,20 @@ function koolreport_suggest($classes, $classname)
     }
     arsort($scored);
     return array_slice(array_keys($scored), 0, 3);
+}
+
+/**
+ * Load classes from the index when PHP asks for them: the installed KoolReport packages only, never the
+ * project's own code (used for the koolreport/spec tools and spec checks)
+ *
+ * @param array $classes Class index from koolreport_class_index()
+ */
+function koolreport_autoload($classes)
+{
+    spl_autoload_register(function ($class) use ($classes) {
+        $key = strtolower(ltrim($class, "\\"));
+        if (isset($classes[$key]["file"]) && is_file($classes[$key]["file"])) {
+            require_once $classes[$key]["file"];
+        }
+    });
 }

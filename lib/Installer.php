@@ -15,25 +15,20 @@ const KOOLREPORT_BLOCK_START = "<!-- koolreport-guidelines:start (written by ven
 const KOOLREPORT_BLOCK_END = "<!-- koolreport-guidelines:end -->";
 
 /**
- * The texts to install, from the koolreport/mcp package (resources/) or the tools/llms build
- *
- * @param string $base The directory holding lib/ (tools/llms or the package root)
+ * The texts to install (resources/, built by tools/llms)
  *
  * @return array|null body, skill, reference, cursor; null if a file is missing
  */
-function koolreport_install_sources($base)
+function koolreport_install_sources()
 {
-    $files = is_dir("$base/resources/assistant")
-        ? array("body" => "resources/assistant/AGENTS.md", "skill" => "resources/assistant/SKILL.md",
-            "cursor" => "resources/assistant/koolreport.mdc", "reference" => "resources/reference.md")
-        : array("body" => "build/AGENTS.koolreport.md", "skill" => "build/skill/koolreport/SKILL.md",
-            "cursor" => "build/cursor/koolreport.mdc", "reference" => "build/llms-full.txt");
+    $dir = dirname(__DIR__) . "/resources";
     $sources = array();
-    foreach ($files as $key => $file) {
-        if (!is_file("$base/$file")) {
+    foreach (array("body" => "assistant/AGENTS.md", "skill" => "assistant/SKILL.md", "cursor" => "assistant/koolreport.mdc",
+        "reference" => "reference.md") as $key => $file) {
+        if (!is_file("$dir/$file")) {
             return null;
         }
-        $sources[$key] = file_get_contents("$base/$file");
+        $sources[$key] = file_get_contents("$dir/$file");
     }
     return $sources;
 }
@@ -84,18 +79,19 @@ function koolreport_install_block($existing, $body)
  */
 function koolreport_install_mcp_json($existing, $key)
 {
-    $config = $existing === null || trim($existing) === "" ? array() : json_decode($existing, true);
-    if (!is_array($config) || ($config && array_keys($config) === range(0, count($config) - 1))) {
+    // Decoded as objects, so the other servers' settings come back as they were ({} stays {})
+    $config = $existing === null || trim($existing) === "" ? new stdClass() : json_decode($existing);
+    if (!$config instanceof stdClass) {
         return null;
     }
-    if (!isset($config[$key]) || !is_array($config[$key])) {
-        $config[$key] = array();
+    if (!isset($config->$key) || !$config->$key instanceof stdClass) {
+        $config->$key = new stdClass();
     }
-    $server = array("command" => "php", "args" => array("vendor/bin/koolreport", "mcp"));
-    if (isset($config[$key]["koolreport"]) && $config[$key]["koolreport"] == $server) {
+    $server = (object) array("command" => "php", "args" => array("vendor/bin/koolreport", "mcp"));
+    if (isset($config->$key->koolreport) && $config->$key->koolreport == $server) {
         return $existing;
     }
-    $config[$key]["koolreport"] = $server;
+    $config->$key->koolreport = $server;
     return json_encode($config, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n";
 }
 

@@ -176,7 +176,5 @@ try {
     $out["ok"] = true;
 } catch (\Throwable $e) {
     $out["exception"] = $describe($e);
-} catch (\Exception $e) {   // PHP 5 style, for completeness
-    $out["exception"] = $describe($e);
 }
 $out["ok"] = $out["ok"] && $out["exception"] === null;

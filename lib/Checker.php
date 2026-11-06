@@ -1,8 +1,8 @@
 <?php
 /**
- * Static checks for KoolReport report code: classes that do not exist (with suggestions),
- * export targets that are not data stores, and the lint rules in facts.php. Used by check.php
- * (command line) and mcp-server.php (assistants).
+ * Static checks for KoolReport report code and report specs: classes that do not exist (with suggestions),
+ * export targets that are not data stores, the lint rules (resources/rules.json), and koolreport/spec's
+ * validation. Used by cli/check.php (koolreport check) and cli/mcp.php (assistants).
  */
 
 require_once __DIR__ . "/ClassIndex.php";
@@ -126,8 +126,8 @@ function koolreport_root($dir)
 }
 
 /**
- * Where to index KoolReport from: the nearest vendor/koolreport above $path, else the packages
- * next to this tool (its own vendor/koolreport when installed, the dev tree in tools/llms).
+ * Where to index KoolReport from: the nearest vendor/koolreport above $path, else the packages next to
+ * this one (vendor/koolreport/ when installed, the dev tree's package folders when not).
  *
  * @param string $path A file or directory being checked
  *
@@ -140,36 +140,19 @@ function koolreport_find_install($path)
             return realpath("$dir/vendor/koolreport");
         }
     }
-    // Not inside a project: as the koolreport/mcp package the KoolReport packages are its siblings
-    // (vendor/koolreport/), in the dev tree they are three levels up from tools/llms/lib.
-    foreach (array(dirname(dirname(__DIR__)), dirname(dirname(dirname(__DIR__)))) as $candidate) {
-        if (is_file("$candidate/core/composer.json")) {
-            return realpath($candidate);
-        }
-    }
-    return realpath(__DIR__ . "/../../..");
+    return realpath(dirname(dirname(__DIR__)));
 }
 
 /**
- * The lint rules and the reference text, from wherever this code runs: the tools/llms source
- * (facts.php, build/llms-full.txt) or the koolreport/mcp package (resources/rules.json,
- * resources/reference.md).
- *
- * @param string $base The directory holding lib/ (tools/llms or the package root)
+ * The lint rules and the reference text (resources/, built by tools/llms)
  *
  * @return array array($rules, $referenceText)
  */
-function koolreport_resources($base)
+function koolreport_resources()
 {
-    if (is_file("$base/resources/rules.json")) {
-        $rules = json_decode(file_get_contents("$base/resources/rules.json"), true);
-        $reference = is_file("$base/resources/reference.md") ? file_get_contents("$base/resources/reference.md") : "";
-    } else {
-        $facts = require "$base/facts.php";
-        $rules = $facts["lint"];
-        $reference = is_file("$base/build/llms-full.txt") ? file_get_contents("$base/build/llms-full.txt") : "";
-    }
-    return array($rules, $reference);
+    $dir = dirname(__DIR__) . "/resources";
+    return array(json_decode(file_get_contents("$dir/rules.json"), true),
+        is_file("$dir/reference.md") ? file_get_contents("$dir/reference.md") : "");
 }
 
 /**
@@ -186,15 +169,11 @@ function koolreport_resources($base)
 function koolreport_check_spec($spec, $root, $classes, $strict = false, &$warnings = null, $extensions = array())
 {
     $warnings = array();
-    $src = "$root/spec/src";
-    if (!is_file("$src/Validator.php")) {
+    if (!isset($classes["koolreport\\spec\\validator"])) {
         return null;
     }
-    // RelativeDate, Params and Form exist from koolreport/spec 0.2
-    foreach (array("SpecException", "Expression", "Registry", "RelativeDate", "Params", "Form", "Validator") as $file) {
-        if (is_file("$src/$file.php")) {
-            require_once "$src/$file.php";
-        }
+    if (!class_exists("koolreport\\spec\\Validator")) {
+        koolreport_autoload($classes);
     }
     if (is_string($spec)) {
         $decoded = json_decode($spec, true);
@@ -226,5 +205,57 @@ function koolreport_check_spec($spec, $root, $classes, $strict = false, &$warnin
         return array_map($format, $result["errors"]);
     }
     return array_map($format, \koolreport\spec\Validator::validate($spec, $options, $classExists));
+}
+
+/**
+ * The class index for checking files under $start (or for the KoolReport packages in $root), with the
+ * index's classes autoloadable (for the spec checks and tools)
+ *
+ * @return array array($root, $classes, $namespaces)
+ */
+function koolreport_index($start, $root = null)
+{
+    $root = $root !== null ? koolreport_root($root) : koolreport_find_install($start);
+    list($classes, $namespaces) = koolreport_class_index(koolreport_package_dirs($root));
+    koolreport_autoload($classes);
+    return array($root, $classes, $namespaces);
+}
+
+/**
+ * Check a report's files: PHP sources, and .json files that are report specs (they have a "layout")
+ *
+ * @param array $files file name => contents
+ *
+ * @return array Findings (see koolreport_check_sources()): the specs' first, then the PHP files'
+ */
+function koolreport_check_files($files, $root, $classes, $namespaces, $rules)
+{
+    $php = array();
+    $findings = array();
+    foreach ($files as $name => $source) {
+        if (substr($name, -5) !== ".json") {
+            $php[$name] = $source;
+            continue;
+        }
+        $spec = json_decode($source, true);
+        if (!is_array($spec) || !isset($spec["layout"])) {
+            continue;
+        }
+        $problems = koolreport_check_spec($spec, $root, $classes, false, $warnings);
+        foreach (array("error" => $problems === null ? array("koolreport/spec is not installed") : $problems, "warning" => $warnings) as $level => $texts) {
+            foreach ($texts as $text) {
+                $findings[] = array("file" => $name, "line" => 1, "level" => $level, "rule" => "spec", "message" => $text);
+            }
+        }
+    }
+    return array_merge($findings, koolreport_check_sources($php, $classes, $namespaces, $rules));
+}
+
+/**
+ * One finding as a line: "file:line: level [rule] message"
+ */
+function koolreport_finding_text($f)
+{
+    return "{$f["file"]}:{$f["line"]}: {$f["level"]} [{$f["rule"]}] {$f["message"]}";
 }
 

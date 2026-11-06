@@ -38,7 +38,7 @@ What the server lists for the assistant (the assistant reads these descriptions 
 
 | tool | what it does |
 |---|---|
-| `koolreport_check` | Check KoolReport report code without running it. Finds classes that do not exist (with the right class to use), wrong parameter shapes and version pitfalls. Pass every PHP file of the report. |
+| `koolreport_check` | Check KoolReport report code without running it. Finds classes that do not exist (with the right class to use), wrong parameter shapes and version pitfalls. Pass every PHP file of the report; a .json report spec is validated too. |
 | `koolreport_reference` | Read the KoolReport reference. Without a topic, lists the sections; with a topic (e.g. "pivot", "data sources", "excel"), returns the matching sections. |
 | `koolreport_spec_check` | Validate a KoolReport report spec (JSON, koolreport/spec) before running it. Returns every problem with its path in the spec, and warnings for things that run but are probably not meant. Call koolreport_reference with topic "spec" for the format. |
 | `koolreport_run` | Run a KoolReport report of this project and see what it does: PHP errors and exceptions (with the line in your code), each data store's row count and columns, data stores the view uses that setup() never fills, and the widgets rendered. It executes your local code against your databases. Give "file" (the report class file) with the "params" the page passes to the report; or "url" (a page on localhost) to fetch it from your dev server (no JavaScript). Use it after koolreport_check, and to compare numbers with what was asked. |
