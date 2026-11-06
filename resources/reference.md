@@ -2,7 +2,7 @@
 
 > KoolReport is an open-source PHP reporting framework (koolreport/core on Packagist; PHP 7.0 or newer, tested up to 8.5) with a commercial Pro bundle (koolreport/pro) of extra widgets and features. A report is a PHP class that pipes data from data sources through processes into data stores, plus a view file that renders widgets (tables, charts, pivot tables, inputs) from those data stores. Current version: 6.8.0 (core and Pro).
 
-This is the complete reference for writing KoolReport code. Generated 2026-11-05 from the KoolReport sources; class and method names in it are checked against the code.
+This is the complete reference for writing KoolReport code. Generated 2026-11-06 from the KoolReport sources; class and method names in it are checked against the code.
 
 ## Install
 
@@ -102,8 +102,13 @@ $report = new EmployeeReport(array("since" => "2020-01-01"));   // becomes $this
 $report->run()->render();   // render() echoes HTML; wrap it in your own <html> page
 ```
 
-- `run()` executes `setup()` and fills the data stores; `render()` includes the view.
-  `render("OtherView")` uses `OtherView.view.php`; `render(true)` returns the HTML instead of echoing it.
+- `run()` executes `setup()` and fills the data stores; `render()` includes the view `<ClassName>.view.php`
+  next to the class. `render("OtherView")` uses `OtherView.view.php`: pass the view's name, without
+  `.view.php`, which KoolReport adds itself (`render("OtherView.view.php")` looks for
+  `OtherView.view.php.view.php` and shows a debug page instead). `render(true)` returns the HTML instead of
+  echoing it.
+- The array passed to the constructor is `$this->params` inside the report and its view. The property is
+  protected: code outside the report (index.php, an export script) keeps its own copy of the array it passed.
 - Widgets load their own JS/CSS; KoolReport serves them from the package folders, so `vendor/`
   must be reachable under the web server's document root (or set the `assets` setting to copy
   them to a public folder).
@@ -254,7 +259,8 @@ Every widget is rendered in the view with `ClassName::create(array(...))`. Setti
   `decimals`, `thousandSeparator`, `decimalPoint`, `formatValue` (always a function:
   `function ($value, $row) { return ...; }`; a string such as `"@value*2"` is fragile and, before
   core 6.8.1, fails on text columns),
-  `cssStyle`. For charts the first column is the category axis and each further column is a series.
+  `cssStyle` (CSS text; see Table). For charts the first column is the category axis and each further column
+  is a series.
 - `"title"` for charts; `"width"`, `"height"` for charts. Pixels (`400` or `"400px"`) work
   everywhere; CSS lengths such as `"100%"` work for most libraries, but not for koolreport/d3
   before 1.7.2 (Pro 6.8.0), where they render nothing.
@@ -311,6 +317,24 @@ Column `footer` is an aggregate (`sum`, `avg`, `min`, `max`, `count`) and `foote
 shown when a column defines one, and `"showFooter" => false` hides it. Setting `"showFooter"`
 explicitly works in every version.
 
+A column's `cssStyle` is CSS text, or an array of CSS texts for `th`, `td` and `tf`. Core's Table does not
+accept a function there (it fails with "Cannot use object of type Closure as array"). For a style that depends
+on the row, give cells a class with the Table's `cssClass` and style that class in the page's CSS:
+
+```php
+<?php
+\koolreport\widgets\koolphp\Table::create(array(
+    "dataSource" => $this->dataStore("lines"),
+    "columns" => array("productLine", "change" => array("type" => "number")),
+    "cssClass" => array("td" => function ($row, $columnKey) {
+        return $columnKey === "change" && $row["change"] < 0 ? "negative" : "";
+    }),
+));
+```
+
+(or return HTML from the column's `formatValue`). DataTables (koolreport/datagrid) differs: its own
+`"cssStyle" => array("td" => function ($row, $columnKey) { ... })` takes a function.
+
 ## Chart libraries and their namespaces
 
 Chart classes share names across libraries; the namespace picks the library. These are the only
@@ -364,6 +388,9 @@ DataTables option.
 
 For large tables add `"serverSide" => true` with a `"method" => "post"`; the report must then be
 run per request.
+
+Styles per row or cell: `"cssStyle" => array("tr" => function ($row) { ... }, "td" => function ($row, $columnKey) { ... })`
+on the DataTables widget returns CSS text (core's Table takes no function there; see Table).
 
 ## Pivot tables (koolreport/pivot)
 
@@ -716,6 +743,9 @@ Each line is a mistake AI assistants make with KoolReport, measured in an eval.
 - Wrong: `"footer" => "sum" without showFooter` → Right: `add "showFooter" => true`. Before core 6.8.0 no footer renders otherwise; explicit showFooter works in every version.
 - Wrong: `koolreport\d3 chart with "width" => "100%"` → Right: `a pixel width, e.g. "width" => 600, or upgrade to d3 1.7.2 (Pro 6.8.0)`. d3 1.7.1 and earlier pass it to C3 as a number and draw nothing.
 - Wrong: `CalculatedColumn with "{first}.' '.{last}" or a formatValue string like "@value km"` → Right: `function ($row) { return $row["first"] . " " . $row["last"]; }`. String expressions break on text values before core 6.8.1; functions work in every version.
+- Wrong: `"cssStyle" => function ($row) {...} on a core Table column` → Right: `"cssClass" => array("td" => function ($row, $columnKey) {...}) on the Table, styled in CSS; or formatValue`. Core's Table takes CSS text there and fails on a function ("Cannot use object of type Closure as array"); DataTables' cssStyle is the one that takes functions.
+- Wrong: `$report->render("SalesReport.view.php")` → Right: `$report->render("SalesReport"), or render() for <ClassName>.view.php`. KoolReport adds .view.php itself; the file name makes it look for SalesReport.view.php.view.php and show a debug page.
+- Wrong: `$report->params["year"] in index.php or an export script` → Right: `keep the array you passed to the constructor`. params is protected outside the report: a fatal error.
 - Wrong: `$report->render() before run()` → Right: `$report->run()->render()`. render() shows empty data stores if setup() never ran.
 
 ## Widget options

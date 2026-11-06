@@ -47,6 +47,33 @@
         "message": "With its default settings exportToCSV() quotes nothing and writes numbers with thousands separators, so a text with a comma or a number of 1,000 or more splits into extra columns. Pass array(\"enclosure\" => '\"', \"useColumnFormat\" => 0) as its second argument."
     },
     {
+        "id": "render-view-file-name",
+        "level": "error",
+        "pattern": "/->render\\(\\s*[\"'][^\"']*\\.view\\.php[\"']/",
+        "message": "render() takes the view's name without \".view.php\" (it adds that itself): render(\"SalesReport\") uses SalesReport.view.php. With the file name it looks for SalesReport.view.php.view.php and shows a debug page instead."
+    },
+    {
+        "id": "table-cssstyle-function",
+        "level": "error",
+        "pattern": "/[\"']cssStyle[\"']\\s*=>\\s*(function\\b|fn\\s*\\(|array\\(\\s*[\"'](td|th|tf)[\"']\\s*=>\\s*(function\\b|fn\\s*\\())/",
+        "requires": "/koolphp\\\\Table\\b|\\bTable::create/",
+        "unless": "/DataTables/",
+        "message": "Core's Table takes CSS text in a column's \"cssStyle\" (or CSS texts for th/td/tf), not a function: it fails with \"Cannot use object of type Closure as array\". For a style per row use the Table's \"cssClass\" => array(\"td\" => function ($row, $columnKey) { return \"a-class\"; }) and style the class in CSS, or return HTML from formatValue."
+    },
+    {
+        "id": "report-params-outside",
+        "level": "error",
+        "pattern": "/\\$(?!this\\b)\\w+->params\\s*\\[/",
+        "requires": "/extends\\s+\\\\?koolreport\\\\|new\\s+\\w*Report\\b/",
+        "message": "A report's params are protected: reading $report->params outside the report is a fatal error. Keep your own copy of the array you passed to the constructor."
+    },
+    {
+        "id": "fputcsv-escape",
+        "level": "warning",
+        "pattern": "/\\bfputcsv\\s*\\((?:[^,()]|\\([^()]*\\))*(?:,(?:[^,()]|\\([^()]*\\))*){0,3}\\)/",
+        "message": "From PHP 8.4, fputcsv() without its fifth argument ($escape) prints a deprecation notice, which lands in the downloaded file. Pass it, e.g. fputcsv($out, $row, \",\", \"\\\"\", \"\"), or use exportToCSV with \"enclosure\" => '\"'."
+    },
+    {
         "id": "excel-template-markup",
         "level": "error",
         "pattern": "/<sheet[\\s>]/i",

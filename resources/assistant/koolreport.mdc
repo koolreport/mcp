@@ -29,6 +29,9 @@ Each line is a mistake AI assistants make with KoolReport, measured in an eval.
 - Wrong: `"footer" => "sum" without showFooter` → Right: `add "showFooter" => true`. Before core 6.8.0 no footer renders otherwise; explicit showFooter works in every version.
 - Wrong: `koolreport\d3 chart with "width" => "100%"` → Right: `a pixel width, e.g. "width" => 600, or upgrade to d3 1.7.2 (Pro 6.8.0)`. d3 1.7.1 and earlier pass it to C3 as a number and draw nothing.
 - Wrong: `CalculatedColumn with "{first}.' '.{last}" or a formatValue string like "@value km"` → Right: `function ($row) { return $row["first"] . " " . $row["last"]; }`. String expressions break on text values before core 6.8.1; functions work in every version.
+- Wrong: `"cssStyle" => function ($row) {...} on a core Table column` → Right: `"cssClass" => array("td" => function ($row, $columnKey) {...}) on the Table, styled in CSS; or formatValue`. Core's Table takes CSS text there and fails on a function ("Cannot use object of type Closure as array"); DataTables' cssStyle is the one that takes functions.
+- Wrong: `$report->render("SalesReport.view.php")` → Right: `$report->render("SalesReport"), or render() for <ClassName>.view.php`. KoolReport adds .view.php itself; the file name makes it look for SalesReport.view.php.view.php and show a debug page.
+- Wrong: `$report->params["year"] in index.php or an export script` → Right: `keep the array you passed to the constructor`. params is protected outside the report: a fatal error.
 - Wrong: `$report->render() before run()` → Right: `$report->run()->render()`. render() shows empty data stores if setup() never ran.
 
 ## More
