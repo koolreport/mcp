@@ -23,9 +23,9 @@ $scripts = is_file("$base/mcp-server.php")
 
 $usage = array(
     "mcp" => array("koolreport mcp",
-        "Start the KoolReport MCP server (stdio) for an AI assistant. Register it with the assistant, e.g.\n"
-        . "  claude mcp add koolreport -- php vendor/bin/koolreport mcp\n"
-        . "or let `koolreport ai install` write the configuration."),
+        "Start the KoolReport MCP server (stdio) for an AI assistant. Register it with the assistant\n"
+        . "(`claude mcp add koolreport -- php vendor/bin/koolreport mcp`), or let `koolreport ai install` write\n"
+        . "the configuration."),
     "check" => array("koolreport check [--root <dir>] [--json] <file or dir>...",
         "Check report code (.php) and report specs (.json) without running them: unknown classes with the class\n"
         . "probably meant, wrong parameter shapes, version pitfalls, spec problems with their path. Exit code 1 on\n"

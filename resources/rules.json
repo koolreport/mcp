@@ -40,6 +40,13 @@
         "message": "exportToCSV() and exportToJSON() come from the trait \\koolreport\\excel\\CSVExportable (not ExcelExportable); add \"use \\koolreport\\excel\\CSVExportable;\" to the report class."
     },
     {
+        "id": "csv-unquoted",
+        "level": "warning",
+        "pattern": "/->exportToCSV\\s*\\(/",
+        "unless": "/[\"']enclosure[\"']\\s*=>/",
+        "message": "With its default settings exportToCSV() quotes nothing and writes numbers with thousands separators, so a text with a comma or a number of 1,000 or more splits into extra columns. Pass array(\"enclosure\" => '\"', \"useColumnFormat\" => 0) as its second argument."
+    },
+    {
         "id": "excel-template-markup",
         "level": "error",
         "pattern": "/<sheet[\\s>]/i",

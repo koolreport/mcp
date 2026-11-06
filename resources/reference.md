@@ -538,8 +538,11 @@ Add the trait `\koolreport\excel\ExcelExportable` to the report class, then in a
 `\koolreport\excel\BigSpreadsheetExportable`, for very large data).
 
 CSV and JSON come from a separate trait, `\koolreport\excel\CSVExportable`:
-`$report->run()->exportToCSV("tickets")->toBrowser("tickets.csv")` (the argument is a data store
-name), and `exportToJSON(...)` the same way. A report can use both traits.
+`$report->run()->exportToCSV("tickets", array("enclosure" => '"', "useColumnFormat" => 0))->toBrowser("tickets.csv")`
+(the first argument is a data store name), and `exportToJSON(...)` the same way. A report can use both traits.
+Pass those two options: by default text is not quoted and numbers are written with thousands separators, so a
+name with a comma or a number of 1,000 or more splits into extra columns. `"enclosure" => '"'` quotes text (a
+quote inside it is doubled); `"useColumnFormat" => 0` writes the raw values (no separators, every decimal).
 
 Simplest Excel export — data stores as sheets:
 
