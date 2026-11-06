@@ -24,8 +24,8 @@ them with `--agents=agents,claude,cursor,copilot`.
   running it again after an update replaces only that block.
 - MCP config files get one `koolreport` server; other servers are kept, and a file that is not valid JSON is
   left alone.
-- In a Laravel app with Laravel Boost, run `php artisan boost:install` and select koolreport/pro (or
-  koolreport/laravel) for the guidance; `koolreport ai install` then adds only the MCP config.
+- In a Laravel app with Laravel Boost, run `php artisan boost:install` and select koolreport/mcp for the
+  guidance; `koolreport ai install` then adds only the MCP config.
 - Codex CLI and Gemini CLI keep MCP servers in your user config: the command prints the lines to add.
 
 ## Use it with an assistant

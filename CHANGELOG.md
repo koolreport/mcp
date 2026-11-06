@@ -24,6 +24,8 @@
    `koolreport_check_spec` is now `koolreport_spec_check` (the old name is still answered, not listed).
    `vendor/bin/koolreport-mcp` and `vendor/bin/koolreport-check` still work; `koolreport ai install` writes
    `vendor/bin/koolreport mcp` into MCP configs and updates the entries it wrote before.
+9. Laravel Boost: `resources/boost` holds the KoolReport guideline and the `koolreport` skill (with the full
+   reference). With koolreport/mcp in the app's `require` or `require-dev`, `php artisan boost:install` offers them.
 
 ## Version 0.1.0
 1. First release: the MCP server (`koolreport_check`, `koolreport_check_spec`, `koolreport_find_class`, `koolreport_reference`) and the `koolreport-check` command.

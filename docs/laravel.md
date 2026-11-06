@@ -7,18 +7,19 @@ guidance of Laravel's own packages.
 
 ## Laravel Boost
 
-koolreport/pro and koolreport/laravel ship a Boost guideline and a `koolreport` skill. Boost reads them from the
-packages your app requires directly (`composer.json`), so require koolreport/pro or koolreport/laravel there.
+koolreport/mcp ships a Boost guideline and a `koolreport` skill. Boost reads them from the packages your app
+requires directly (`require` or `require-dev` in `composer.json`), so require koolreport/mcp there:
 
 ```bash
-php artisan boost:install        # select koolreport/pro (or koolreport/laravel) when it lists packages
+composer require --dev koolreport/mcp
+php artisan boost:install        # select koolreport/mcp when it lists packages
 ```
 
 The guideline goes into the Boost block of `CLAUDE.md` / `AGENTS.md` and the skill into each assistant's skills
 folder. To install without the questions, list the package in `boost.json`:
 
 ```json
-{"guidelines": true, "packages": ["koolreport/pro"], "skills": ["koolreport"]}
+{"guidelines": true, "packages": ["koolreport/mcp"], "skills": ["koolreport"]}
 ```
 
 Then add the KoolReport MCP server (Boost's own server stays as it is):

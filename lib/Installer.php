@@ -126,7 +126,7 @@ function koolreport_install_plan($project, $agents, $sources)
     };
     $block = function ($rel) use ($add, $read, $sources, $boost) {
         if ($boost) {
-            $add($rel, null, "Laravel Boost writes the guidance here: run php artisan boost:install and select koolreport/pro or koolreport/laravel");
+            $add($rel, null, "Laravel Boost writes the guidance here: run php artisan boost:install and select koolreport/mcp");
             return;
         }
         $add($rel, koolreport_install_block($read($rel), $sources["body"]), "KoolReport guidance block (the rest of the file is kept)");

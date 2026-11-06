@@ -42,7 +42,7 @@ server from `.mcp.json`; in Cursor and VS Code, enable it in the MCP settings.
 In a Laravel app with [Laravel Boost](https://laravel.com/docs/boost), Boost writes the guidance:
 
 ```bash
-php artisan boost:install        # select koolreport/pro (or koolreport/laravel)
+php artisan boost:install        # select koolreport/mcp
 vendor/bin/koolreport ai install --write
 ```
 
