@@ -31,6 +31,12 @@
  *   claude mcp add koolreport -- php vendor/bin/koolreport mcp
  */
 
+// Command line only: when vendor/ is under a web root, a request for this file gets an empty 404
+if (PHP_SAPI !== "cli") {
+    http_response_code(404);
+    exit;
+}
+
 require __DIR__ . "/../lib/Checker.php";
 require __DIR__ . "/../lib/Runner.php";
 

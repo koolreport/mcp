@@ -15,6 +15,12 @@
  * koolreport command, so it is cli/run.php in the package).
  */
 
+// Command line only: when vendor/ is under a web root, a request for this file gets an empty 404
+if (PHP_SAPI !== "cli") {
+    http_response_code(404);
+    exit;
+}
+
 $started = microtime(true);
 $args = array_slice($argv, 1);
 $opts = array("class" => null, "params" => "{}", "view" => null, "samples" => 0, "project" => null);

@@ -10,6 +10,12 @@
  * vendor/koolreport above the first path, else from the dev tree.
  */
 
+// Command line only: when vendor/ is under a web root, a request for this file gets an empty 404
+if (PHP_SAPI !== "cli") {
+    http_response_code(404);
+    exit;
+}
+
 require __DIR__ . "/../lib/Checker.php";
 
 $args = array_slice($argv, 1);

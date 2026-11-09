@@ -10,6 +10,12 @@
  * guidance comes from `php artisan boost:install`; this adds only the MCP config.
  */
 
+// Command line only: when vendor/ is under a web root, a request for this file gets an empty 404
+if (PHP_SAPI !== "cli") {
+    http_response_code(404);
+    exit;
+}
+
 require __DIR__ . "/../lib/Installer.php";
 
 $args = array_slice($argv, 1);
