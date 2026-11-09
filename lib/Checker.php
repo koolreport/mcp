@@ -40,6 +40,8 @@ function koolreport_check_sources($files, $classes, $namespaces, $lint)
         $seen = array();
         // A use statement after the class declaration is a trait use: an unknown trait is fatal when the class loads.
         $classAt = preg_match('/^\s*(?:abstract\s+|final\s+)?class\s+\w+/mi', $source, $cm, PREG_OFFSET_CAPTURE) ? $cm[0][1] : null;
+        // Class names in strings, in a file that probes with class_exists(): guesses, of which the existing one is used.
+        $probes = preg_match('/\bclass_exists\s*\(/i', $source) === 1;
         foreach ($patterns as $pattern) {
             if (!preg_match_all($pattern, $source, $mm, PREG_OFFSET_CAPTURE)) {
                 continue;
@@ -56,10 +58,12 @@ function koolreport_check_sources($files, $classes, $namespaces, $lint)
                 $short = substr($fq, strrpos($fq, "\\") + 1);
                 $unused = $pattern === $patterns[0] && ($classAt === null || $hit[1] < $classAt)
                     && preg_match_all('/\\b' . preg_quote($short, "/") . '\\b/', $all) <= 1;
+                $probed = $pattern === $patterns[3] && $probes;
                 $findings[] = array(
-                    "file" => $name, "line" => $lineOf($source, $hit[1]), "level" => $unused ? "warning" : "error",
-                    "rule" => $unused ? "unknown-class-unused" : "unknown-class",
+                    "file" => $name, "line" => $lineOf($source, $hit[1]), "level" => $unused || $probed ? "warning" : "error",
+                    "rule" => $unused ? "unknown-class-unused" : ($probed ? "unknown-class-probed" : "unknown-class"),
                     "message" => "$fq does not exist" . ($unused ? " (imported but not used)" : "")
+                        . ($probed ? " (a name in a string, in a file that tests names with class_exists())" : "")
                         . ($suggestions ? ". Did you mean " . implode(" or ", $suggestions) . "?" : "."),
                 );
             }

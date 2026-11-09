@@ -21,7 +21,8 @@ function koolreport_package_dirs($dir)
     foreach (glob(rtrim($dir, "/") . "/*/composer.json") as $composerFile) {
         $composer = json_decode(file_get_contents($composerFile), true);
         $name = isset($composer["name"]) ? $composer["name"] : "";
-        if (strpos($name, "koolreport/") !== 0) {
+        // Apps in the dev tree (the AI eval, demos) are projects, not packages: their code is not KoolReport's
+        if (strpos($name, "koolreport/") !== 0 || (isset($composer["type"]) && $composer["type"] === "project")) {
             continue;
         }
         $package = substr($name, strlen("koolreport/"));

@@ -74,6 +74,18 @@
         "message": "From PHP 8.4, fputcsv() without its fifth argument ($escape) prints a deprecation notice, which lands in the downloaded file. Pass it, e.g. fputcsv($out, $row, \",\", \"\\\"\", \"\"), or use exportToCSV with \"enclosure\" => '\"'."
     },
     {
+        "id": "resourcemanager-render",
+        "level": "error",
+        "pattern": "/getResourceManager\\s*\\(\\s*\\)\\s*->\\s*render\\s*\\(/",
+        "message": "ResourceManager has no render() (a fatal error). The report adds its scripts and styles to the page by itself when it renders: remove the call."
+    },
+    {
+        "id": "e-strict",
+        "level": "warning",
+        "pattern": "/\\bE_STRICT\\b/",
+        "message": "E_STRICT is deprecated from PHP 8.4: using it prints a deprecation notice on the page. Leave it out; E_ALL covers what it did."
+    },
+    {
         "id": "excel-template-markup",
         "level": "error",
         "pattern": "/<sheet[\\s>]/i",
