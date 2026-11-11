@@ -208,7 +208,16 @@ function koolreport_check_spec($spec, $root, $classes, $strict = false, &$warnin
     $sets = koolreport_option_sets($root);
     $widgetOptions = function ($class) use ($sets) {
         $resolved = koolreport_class_options($sets, $class);
-        return $resolved === null ? null : array(array_keys($resolved["options"]), $resolved["open"]);
+        if ($resolved === null) {
+            return null;
+        }
+        $types = array();
+        foreach ($resolved["options"] as $name => $o) {
+            if (isset($o["verifiedType"])) {
+                $types[$name] = array($o["verifiedType"], isset($o["typeNote"]) ? $o["typeNote"] : null);
+            }
+        }
+        return array(array_keys($resolved["options"]), $resolved["open"], $types);
     };
     if (method_exists("koolreport\\spec\\Validator", "check")) {
         $result = \koolreport\spec\Validator::check($spec, $options, $classExists, $widgetOptions);

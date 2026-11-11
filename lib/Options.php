@@ -4,8 +4,9 @@
  * source and the documentation) gives the options its classes read. A widget or process created with a literal
  * array (Widget::create(array(...)), new Process(array(...)), Process::process(array(...))) is checked for keys
  * it does not read: KoolReport ignores them, so a typo
- * silently changes the output (a warning). Value types are not checked yet: the documented types are too narrow
- * (Table's "paging" is documented as an array, and true works), measured on 1,347 passing eval replies.
+ * silently changes the output (a warning). A literal value is checked against the option's verifiedType only (a
+ * warning): the kinds of value the code works with, checked by reading it. Documented types are not used: they are
+ * too narrow (Table's "paging" is documented as an array, and true works), measured on 1,347 passing eval replies.
  *
  * A class marked "open" (it uses its params as a whole) is never checked for unknown keys, and neither are its
  * subclasses.
@@ -147,7 +148,16 @@ function koolreport_check_options($files, $sets)
             // The last two parts of the name: google\Table and koolphp\Table are different widgets
             $short = implode("\\", array_slice(explode("\\", $class), -2));
             foreach (koolreport_array_entries($tokens, $k, $close) as $entry) {
-                list($key, $line) = $entry;
+                list($key, $line, $kind) = $entry;
+                if (isset($resolved["options"][$key]["verifiedType"])) {
+                    $o = $resolved["options"][$key];
+                    if (!koolreport_value_fits($kind, $o["verifiedType"])) {
+                        $labels = array("string" => "a string", "number" => "a number", "true" => "true", "false" => "false", "array" => "an array", "callable" => "a function");
+                        $findings[] = array("file" => $file, "line" => $line, "level" => "warning", "rule" => "option-type",
+                            "message" => "$short option \"$key\" takes {$o["verifiedType"]}, not {$labels[$kind]}." . (isset($o["typeNote"]) ? " {$o["typeNote"]}" : ""));
+                    }
+                    continue;
+                }
                 if (isset($resolved["options"][$key]) || $resolved["open"]) {
                     continue;
                 }
@@ -169,13 +179,27 @@ function koolreport_check_options($files, $sets)
 }
 
 /**
+ * Whether a literal value of the given kind fits a verified type (kinds as koolreport_array_entries gives them)
+ *
+ * @param string $kind string, number, true, false, array, callable or other (not judged)
+ * @param string $type Kinds joined with |: string, number, bool, true, false, array, callable
+ */
+function koolreport_value_fits($kind, $type)
+{
+    $parts = explode("|", $type);
+    return $kind === "other" || in_array($kind, $parts, true)
+        || in_array($kind, array("true", "false"), true) && in_array("bool", $parts, true)
+        || $kind === "string" && in_array("callable", $parts, true);   // a function name
+}
+
+/**
  * The string keys of a literal array, with the line and the kind of each value
  *
  * @param array  $tokens Tokens without whitespace and comments
  * @param int    $k      First token after the opening bracket
  * @param string $close  ")" or "]"
  *
- * @return array List of array(key, line, kind): kind is string, number, bool, array, callable or other
+ * @return array List of array(key, line, kind): kind is string, number, true, false, array, callable or other
  */
 function koolreport_array_entries($tokens, $k, $close)
 {
@@ -213,7 +237,7 @@ function koolreport_array_entries($tokens, $k, $close)
         } elseif ($ends && is_array($v) && in_array($v[0], array(T_LNUMBER, T_DNUMBER), true)) {
             $kind = "number";
         } elseif ($ends && is_array($v) && $v[0] === T_STRING && in_array(strtolower($v[1]), array("true", "false"), true)) {
-            $kind = "bool";
+            $kind = strtolower($v[1]);
         } else {
             $kind = "other";   // a variable, a call, an expression: not judged
         }

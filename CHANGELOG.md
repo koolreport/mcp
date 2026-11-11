@@ -29,6 +29,11 @@
 10. The commands and the MCP tools are defined once (`lib/Commands.php`; the spec commands in koolreport/spec's
     `commands.php`): the help, the usage messages and the tools' descriptions and input schemas come from the same
     text. The spec tools are listed when koolreport/spec is installed.
+11. Widget and process options (`koolreport check`, warnings), from the `koolreport-options.json` each package ships:
+    a key the class does not read (`Table::create(array("colums" => ...))`, `new Group(array("summ" => ...))`), with
+    the option meant; and a literal value of a kind the code does not work with, for the options whose type is
+    verified (e.g. Table `"paging" => false` turns paging on, Google charts `"height" => 400` is not a CSS length).
+    `koolreport_spec_check` passes the same options to koolreport/spec.
 
 ## Version 0.1.0
 1. First release: the MCP server (`koolreport_check`, `koolreport_check_spec`, `koolreport_find_class`, `koolreport_reference`) and the `koolreport-check` command.
