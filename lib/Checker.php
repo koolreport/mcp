@@ -6,6 +6,7 @@
  */
 
 require_once __DIR__ . "/ClassIndex.php";
+require_once __DIR__ . "/Options.php";
 
 /**
  * Check a set of PHP files
@@ -203,8 +204,14 @@ function koolreport_check_spec($spec, $root, $classes, $strict = false, &$warnin
             }
         }
     }
+    // The options each widget reads, from the installed packages' koolreport-options.json (the classes are not loaded)
+    $sets = koolreport_option_sets($root);
+    $widgetOptions = function ($class) use ($sets) {
+        $resolved = koolreport_class_options($sets, $class);
+        return $resolved === null ? null : array(array_keys($resolved["options"]), $resolved["open"]);
+    };
     if (method_exists("koolreport\\spec\\Validator", "check")) {
-        $result = \koolreport\spec\Validator::check($spec, $options, $classExists);
+        $result = \koolreport\spec\Validator::check($spec, $options, $classExists, $widgetOptions);
         $warnings = array_map($format, $result["warnings"]);
         return array_map($format, $result["errors"]);
     }
@@ -252,7 +259,8 @@ function koolreport_check_files($files, $root, $classes, $namespaces, $rules)
             }
         }
     }
-    return array_merge($findings, koolreport_check_sources($php, $classes, $namespaces, $rules));
+    return array_merge($findings, koolreport_check_sources($php, $classes, $namespaces, $rules),
+        koolreport_check_options($php, koolreport_option_sets($root)));
 }
 
 /**

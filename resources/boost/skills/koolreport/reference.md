@@ -873,6 +873,7 @@ default come from the code; `—` means none is set.
 | `cssClass` | array | 'array()' | Set css class for table, row and cell |
 | `data` | array | — | The table's rows as a PHP array of associative rows. Column types are guessed from the first row. Prefer `dataSource`/`dataStore` for datastore-backed tables. |
 | `emptyValue` | mixed | 0 | Value rendered in a cell whose data key is missing or `null`. Note: it does NOT replace empty strings or `0` values, only absent/null cells. |
+| `escapeHtml` | bool | 'false' | Show cell text as text: data values that contain HTML (`<`, `&`, quotes) are escaped instead of becoming markup. Applies to cells shown by the default format... |
 | `excludedColumns` | array | 'array()' | Column keys to hide from the table. A list of column names that are dropped from the rendered columns. |
 | `groupCellsInColumns` | array | '$rowspan' | An alias of `removeDuplicate` |
 | `grouping` | array | — | Group rows by column value. A map of column key => config, or column key => column-name string (shorthand). Config keys: `top`, `bottom`, `calculate`, `css`,... |
@@ -881,8 +882,8 @@ default come from the code; `—` means none is set.
 | `removeDuplicate` | array | 'array()' | List of column names or orders that you want to remove duplicate |
 | `responsive` | bool | 'false' | Wrap the table in a horizontally-scrollable container. |
 | `rowspan` | array | '$removeDuplicate' | An alias of `removeDuplicate` |
-| `showFooter` | mixed | — | Show a footer row with aggregated column values. `"top"` renders the footer above the body; any other truthy value (e.g. `true`, `"bottom"`) renders it below. |
-| `showHeader` | bool | 'true' | Render the `` (the `headers` group rows and the column-label row). Set `false` to suppress the header entirely. |
+| `showFooter` | mixed | — | Show a footer row with aggregated column values. `"top"` renders the footer above the body; any other truthy value (e.g. `true`, `"bottom"`) renders it below... |
+| `showHeader` | bool | 'true' | Render the `<thead>` (the `headers` group rows and the column-label row). Set `false` to suppress the header entirely. |
 | `sorting` | array | 'array()' | Sort the table by column. An associative map of column name => `"asc"`/`"desc"`, or column name => comparator callable. |
 
 ### koolreport\d3\C3Chart
@@ -915,14 +916,15 @@ default come from the code; `—` means none is set.
 | `cssStyle` | array | 'array()' | Inline CSS styles for table elements. A map of element => CSS declaration string or callable. Keys: `table`, `th`, `tr`, `td`, `tf` (server-rendered), plus `... |
 | `data` | array | — | Optional. You may set data directly here in form of associate array |
 | `defaultPlugins` | array | '["AutoFill", "ColReorder", "RowGroup", "Select"]' | Optional. Set DataTables' default plugins to load with. |
-| `deleteFunction` | callable | — | PHP callable invoked server-side to perform a row delete. Called with the row's `deleteParams` (from `$_POST[]['deleteParams']`); its return value is JSON-en... |
+| `deleteFunction` | callable | — | PHP callable invoked server-side to perform a row delete. Called with the row's `deleteParams` (from `$_POST[<tableName>]['deleteParams']`); its return value... |
 | `editButtons` | array | '[]' | Custom buttons for the row-edit column. A map of button key => settings merged over the built-in `add`/`edit`/`delete` buttons. |
 | `emptyValue` | string | '-' | Optional. Empty value is used to replace missing data in rows. |
+| `escapeHtml` | bool | 'false' | Show cell text as text: data values that contain HTML (`<`, `&`, quotes) are escaped instead of becoming markup, on the page and in server-side responses. Ap... |
 | `expandIcon` | string | '<i class=\\\'far fa-plus-square\\\' aria-hidden=\\\'true\\\'></i>' | HTML for the expand icon shown in client row-group headers. Injected into the `{expandCollapseIcon}` placeholder of a group's `top`/`bottom` templates. |
-| `fastRender` | bool | 'false' | Render all rows client-side for large tables. The server serializes the numeric-indexed rows and DataTables draws them with `deferRender`; the `` is not serv... |
+| `fastRender` | bool | 'false' | Render all rows client-side for large tables. The server serializes the numeric-indexed rows and DataTables draws them with `deferRender`; the `<tbody>` is n... |
 | `groupCellsInColumns` | array | '$rowspan' | Merge vertically-consecutive identical cells for the listed columns (server-side, via the RowsGroup plugin). An alias of `rowspan` — see the `rowspan` row.... |
 | `headerSeparator` | string | '-' | Optional. If `complexHeaders` == true, use this separator to separate headers' groups. |
-| `insertFunction` | callable | — | PHP callable invoked server-side to perform a row insert. Called with the row's `insertParams` (from `$_POST[]['insertParams']`); the return value is merged ... |
+| `insertFunction` | callable | — | PHP callable invoked server-side to perform a row insert. Called with the row's `insertParams` (from `$_POST[<tableName>]['insertParams']`); the return value... |
 | `method` | string | 'get' | HTTP method for server-side (AJAX) data requests: `get` or `post`, case-insensitive. With server-side processing the request body is read from `$_GET`/`$_POS... |
 | `name` | string | — | Optional. You can set the name for your data table if you want to refer to the table later on at client-side. If you don't set we will set random name for table |
 | `onBeforeInit` | mixed | — | JavaScript function string invoked once, before the widget's client-side init, as `(function() {...})()`. |
@@ -948,7 +950,7 @@ default come from the code; `—` means none is set.
 | `template` | string | 'DataTables' | Name of the template view used to render the widget, resolved under the package's template folder (a theme-specific variant is preferred when one exists). |
 | `unminifiedCss` | bool | 'false' | Load the unminified DataTables CSS by dropping the `.min` suffix from the default stylesheet names. Has no effect on an explicit `DataTablesCss` override. |
 | `unminifiedJs` | bool | 'false' | Load the unminified DataTables JavaScript by dropping the `.min` suffix from the default and plugin script names. Has no effect on an explicit `DataTablesJs`... |
-| `updateFunction` | callable | — | PHP callable invoked server-side to perform a row update. Called with the row's `updateParams` (from `$_POST[]['updateParams']`); the return value is merged ... |
+| `updateFunction` | callable | — | PHP callable invoked server-side to perform a row update. Called with the row's `updateParams` (from `$_POST[<tableName>]['updateParams']`); the return value... |
 
 ### koolreport\drilldown\DrillDown
 
