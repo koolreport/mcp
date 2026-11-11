@@ -878,7 +878,7 @@ default come from the code; `—` means none is set.
 | `groupCellsInColumns` | array | '$rowspan' | An alias of `removeDuplicate` |
 | `grouping` | array | — | Group rows by column value. A map of column key => config, or column key => column-name string (shorthand). Config keys: `top`, `bottom`, `calculate`, `css`,... |
 | `headers` | array | 'array()' | Extra header rows above the column labels. A list of rows; each row is a map of header text => attribute array (`["colSpan" => "2", "align" => "center"]`), w... |
-| `paging` | array | — | Settings for table paging |
+| `paging` | array | — | Settings for table paging: `true`, or an array with `pageSize` (10), `pageIndex` (0) and `align` (`"left"`). `false` or leaving it out shows every row. |
 | `removeDuplicate` | array | 'array()' | List of column names or orders that you want to remove duplicate |
 | `responsive` | bool | 'false' | Wrap the table in a horizontally-scrollable container. |
 | `rowspan` | array | '$removeDuplicate' | An alias of `removeDuplicate` |
