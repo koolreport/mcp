@@ -1,8 +1,9 @@
 <?php
 /**
  * Widget options for the checker: each installed package's koolreport-options.json (generated from the widget
- * source and the documentation) gives the options its classes read. A widget created with a literal array,
- * Widget::create(array(...)), is checked for keys the widget does not read: KoolReport ignores them, so a typo
+ * source and the documentation) gives the options its classes read. A widget or process created with a literal
+ * array (Widget::create(array(...)), new Process(array(...)), Process::process(array(...))) is checked for keys
+ * it does not read: KoolReport ignores them, so a typo
  * silently changes the output (a warning). Value types are not checked yet: the documented types are too narrow
  * (Table's "paging" is documented as an array, and true works), measured on 1,347 passing eval replies.
  *
@@ -97,14 +98,25 @@ function koolreport_check_options($files, $sets)
         }
         $count = count($tokens);
         for ($i = 2; $i < $count - 2; $i++) {
-            if (!is_array($tokens[$i]) || $tokens[$i][0] !== T_STRING || strtolower($tokens[$i][1]) !== "create"
-                || !is_array($tokens[$i - 1]) || $tokens[$i - 1][0] !== T_DOUBLE_COLON || $tokens[$i + 1] !== "(") {
+            $name = "";
+            if (is_array($tokens[$i]) && $tokens[$i][0] === T_NEW) {
+                // new Name(...)
+                for ($j = $i + 1; $j < $count && is_array($tokens[$j]) && in_array($tokens[$j][0], $nameTokens, true); $j++) {
+                    $name .= $tokens[$j][1];
+                }
+                $paren = $j;
+            } elseif (is_array($tokens[$i]) && $tokens[$i][0] === T_STRING && in_array(strtolower($tokens[$i][1]), array("create", "process"), true)
+                && is_array($tokens[$i - 1]) && $tokens[$i - 1][0] === T_DOUBLE_COLON) {
+                // Name::create(...) or Name::process(...)
+                for ($j = $i - 2; $j >= 0 && is_array($tokens[$j]) && in_array($tokens[$j][0], $nameTokens, true); $j--) {
+                    $name = $tokens[$j][1] . $name;
+                }
+                $paren = $i + 1;
+            } else {
                 continue;
             }
-            // The class name before ::
-            $name = "";
-            for ($j = $i - 2; $j >= 0 && is_array($tokens[$j]) && in_array($tokens[$j][0], $nameTokens, true); $j--) {
-                $name = $tokens[$j][1] . $name;
+            if (!isset($tokens[$paren]) || $tokens[$paren] !== "(") {
+                continue;
             }
             if ($name === "" || strpos($name, "\\") === false && !isset($imports[strtolower($name)])) {
                 continue;   // static, self, or a class we cannot resolve
@@ -122,7 +134,7 @@ function koolreport_check_options($files, $sets)
                 continue;
             }
             // The first argument must be a literal array: array( ... ) or [ ... ]
-            $k = $i + 2;
+            $k = $paren + 1;
             if (is_array($tokens[$k]) && $tokens[$k][0] === T_ARRAY && isset($tokens[$k + 1]) && $tokens[$k + 1] === "(") {
                 $k += 2;
                 $close = ")";

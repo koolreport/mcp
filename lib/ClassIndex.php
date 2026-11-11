@@ -86,7 +86,10 @@ function koolreport_class_index($packageDirs)
             }
             foreach ($cm as $c) {
                 preg_match_all('/function\s+&?(\w+)\s*\(/', $src, $mm);
-                preg_match_all('/^\s+use\s+([\\\\\w]+(?:\s*,\s*[\\\\\w]+)*)\s*;/m', $src, $tm);
+                // Trait uses: indented `use` lines after the class declaration ([ \t], not \s: \s also matched a
+                // blank line before a top-level import, which listed imports as traits)
+                $body = substr($src, strpos($src, $c[0]));
+                preg_match_all('/^[ \t]+use\s+([\\\\\w]+(?:\s*,\s*[\\\\\w]+)*)\s*;/m', $body, $tm);
                 $traits = array();
                 foreach ($tm[1] as $list) {
                     foreach (preg_split('/\s*,\s*/', $list) as $t) {
