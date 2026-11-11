@@ -26,6 +26,9 @@
    `vendor/bin/koolreport mcp` into MCP configs and updates the entries it wrote before.
 9. Laravel Boost: `resources/boost` holds the KoolReport guideline and the `koolreport` skill (with the full
    reference). With koolreport/mcp in the app's `require` or `require-dev`, `php artisan boost:install` offers them.
+10. The commands and the MCP tools are defined once (`lib/Commands.php`; the spec commands in koolreport/spec's
+    `commands.php`): the help, the usage messages and the tools' descriptions and input schemas come from the same
+    text. The spec tools are listed when koolreport/spec is installed.
 
 ## Version 0.1.0
 1. First release: the MCP server (`koolreport_check`, `koolreport_check_spec`, `koolreport_find_class`, `koolreport_reference`) and the `koolreport-check` command.

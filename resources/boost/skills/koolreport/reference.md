@@ -2,7 +2,7 @@
 
 > KoolReport is an open-source PHP reporting framework (koolreport/core on Packagist; PHP 7.0 or newer, tested up to 8.5) with a commercial Pro bundle (koolreport/pro) of extra widgets and features. A report is a PHP class that pipes data from data sources through processes into data stores, plus a view file that renders widgets (tables, charts, pivot tables, inputs) from those data stores. Current version: 6.8.0 (core and Pro).
 
-This is the complete reference for writing KoolReport code. Generated 2026-11-09 from the KoolReport sources; class and method names in it are checked against the code.
+This is the complete reference for writing KoolReport code. Generated 2026-11-11 from the KoolReport sources; class and method names in it are checked against the code.
 
 ## Install
 

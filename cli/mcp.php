@@ -2,17 +2,8 @@
 /**
  * KoolReport MCP server (stdio, JSON-RPC 2.0, no dependencies).
  *
- * Gives an AI coding assistant these tools:
- *   koolreport_check       check report code before running it (unknown classes with
- *                          suggestions, wrong parameter shapes, version pitfalls)
- *   koolreport_spec_check    validate a koolreport/spec report spec
- *   koolreport_spec_explain  what a spec does, in plain language (for the person who will rely on it)
- *   koolreport_spec_inputs   a spec's inputs as JSON Schema (to turn a person's words into URL values)
- *   koolreport_spec_eject    a spec as ordinary KoolReport PHP (also for Laravel)
- *   koolreport_reference   read a section of the KoolReport reference (llms-full.txt)
- *   koolreport_find_class  does a class exist; if not, what was probably meant
- *   koolreport_run         run a report of this project (or fetch a local page) and say what happened:
- *                          errors, data stores with row counts and columns, widgets rendered
+ * Gives an AI coding assistant the tools defined in lib/Commands.php: check, run, reference, find class, and the
+ * spec tools (explain, inputs, eject, check) when koolreport/spec is installed.
  *
  * koolreport_run executes the project's code against its databases, in a child process with a time
  * limit (30 s, or KOOLREPORT_RUN_TIMEOUT), and only for files inside the project (the working directory, or
@@ -24,8 +15,7 @@
  * Classes are indexed from the project's vendor/koolreport (found from the working directory,
  * or KOOLREPORT_ROOT), so answers match the installed version.
  *
- * Each tool is named after its command (koolreport check -> koolreport_check, koolreport spec explain ->
- * koolreport_spec_explain). koolreport_check_spec, its name in 0.1.0, is still answered (not listed).
+ * koolreport_check_spec, the 0.1.0 name of koolreport_spec_check, is still answered (not listed).
  *
  * Register it, e.g. for Claude Code:
  *   claude mcp add koolreport -- php vendor/bin/koolreport mcp
@@ -39,6 +29,7 @@ if (PHP_SAPI !== "cli") {
 
 require __DIR__ . "/../lib/Checker.php";
 require __DIR__ . "/../lib/Runner.php";
+require_once __DIR__ . "/../lib/Commands.php";
 
 list($root, $classes, $namespaces) = koolreport_index(getcwd(), getenv("KOOLREPORT_ROOT") ?: null);
 list($rules, $reference) = koolreport_resources();
@@ -89,237 +80,133 @@ $specTool = function ($tool) {
     };
 };
 
-// Each tool: what tools/list shows, and "call": its handler, returning array(text, isError)
-$tools = array(
-    array(
-        "name" => "koolreport_check",
-        "description" => "Check KoolReport report code without running it. Finds classes that do not exist (with the right class to use), wrong parameter shapes and version pitfalls. Pass every PHP file of the report; a .json report spec is validated too.",
-        "inputSchema" => array(
-            "type" => "object",
-            "properties" => array(
-                "files" => array(
-                    "type" => "object",
-                    "description" => "File name => contents, e.g. {\"MyReport.php\": \"<?php ...\", \"MyReport.view.php\": \"...\"}",
-                    "additionalProperties" => array("type" => "string"),
-                ),
-            ),
-            "required" => array("files"),
-        ),
-        "call" => function ($args) use ($root, $classes, $namespaces, $rules) {
-            $files = isset($args["files"]) && is_array($args["files"]) ? $args["files"] : array();
-            if (!$files) {
-                return array("Pass the report's files as {\"files\": {\"name.php\": \"source\"}}.", true);
-            }
-            $findings = koolreport_check_files($files, $root, $classes, $namespaces, $rules);
-            return array($findings ? implode("\n", array_map("koolreport_finding_text", $findings)) : "No problems found.", false);
-        },
-    ),
-    array(
-        "name" => "koolreport_reference",
-        "description" => "Read the KoolReport reference. Without a topic, lists the sections; with a topic (e.g. \"pivot\", \"data sources\", \"excel\"), returns the matching sections.",
-        "inputSchema" => array(
-            "type" => "object",
-            "properties" => array("topic" => array("type" => "string")),
-        ),
-        "call" => function ($args) use ($root, $reference) {
-            if ($reference === "") {
-                return array("The KoolReport reference is not available in this installation.", true);
-            }
-            $topic = isset($args["topic"]) ? trim(strtolower($args["topic"])) : "";
-            if ($topic !== "" && preg_match('/\bspec\b|declarative|json report/', $topic) && is_file("$root/spec/docs/SPEC.md")) {
-                return array(file_get_contents("$root/spec/docs/SPEC.md"), false);
-            }
-            $sections = preg_split('/^(?=## )/m', $reference);
-            if ($topic === "") {
-                $titles = array();
-                foreach ($sections as $s) {
-                    if (preg_match('/^## (.+)$/m', $s, $m)) {
-                        $titles[] = "- " . $m[1];
-                    }
-                }
-                return array("Sections (pass one as topic):\n" . implode("\n", $titles), false);
-            }
-            $hits = array();
+// Each tool's handler, returning array(text, isError); names, descriptions and input schemas are in lib/Commands.php
+$handlers = array(
+    "koolreport_check" => function ($args) use ($root, $classes, $namespaces, $rules) {
+        $files = isset($args["files"]) && is_array($args["files"]) ? $args["files"] : array();
+        if (!$files) {
+            return array("Pass the report's files as {\"files\": {\"name.php\": \"source\"}}.", true);
+        }
+        $findings = koolreport_check_files($files, $root, $classes, $namespaces, $rules);
+        return array($findings ? implode("\n", array_map("koolreport_finding_text", $findings)) : "No problems found.", false);
+    },
+    "koolreport_reference" => function ($args) use ($root, $reference) {
+        if ($reference === "") {
+            return array("The KoolReport reference is not available in this installation.", true);
+        }
+        $topic = isset($args["topic"]) ? trim(strtolower($args["topic"])) : "";
+        if ($topic !== "" && preg_match('/\bspec\b|declarative|json report/', $topic) && is_file("$root/spec/docs/SPEC.md")) {
+            return array(file_get_contents("$root/spec/docs/SPEC.md"), false);
+        }
+        $sections = preg_split('/^(?=## )/m', $reference);
+        if ($topic === "") {
+            $titles = array();
             foreach ($sections as $s) {
-                $title = strtolower(strtok($s, "\n"));
-                $score = 0;
-                foreach (preg_split('/\s+/', $topic) as $w) {
-                    $score += (strpos($title, $w) !== false ? 3 : 0) + (stripos($s, $w) !== false ? 1 : 0);
-                }
-                if ($score >= 3) {
-                    $hits[$score * 100000 - strlen($s)] = $s;
+                if (preg_match('/^## (.+)$/m', $s, $m)) {
+                    $titles[] = "- " . $m[1];
                 }
             }
-            krsort($hits);
-            return $hits ? array(implode("\n", array_slice($hits, 0, 2)), false)
-                : array("No section matches \"$topic\"; call without a topic to list them.", false);
-        },
-    ),
-    array(
-        "name" => "koolreport_spec_check",
-        "description" => "Validate a KoolReport report spec (JSON, koolreport/spec) before running it. Returns every problem with its path in the spec, and warnings for things that run but are probably not meant. Call koolreport_reference with topic \"spec\" for the format.",
-        "inputSchema" => array(
-            "type" => "object",
-            "properties" => array(
-                "spec" => array("description" => "The spec, as a JSON object or a JSON string"),
-                "strict" => array("type" => "boolean", "description" => "Validate for strict mode (datasets only, no JavaScript)"),
-                "extensions" => array("type" => "object", "description" => "Names the project registers in PHP (SpecReport option \"extensions\"), e.g. {\"steps\": [\"overdue\"], \"functions\": [\"vat\"], \"layout\": [\"banner\"]}, so a spec using them is checked as valid",
-                    "properties" => array("steps" => array("type" => "array", "items" => array("type" => "string")), "functions" => array("type" => "array", "items" => array("type" => "string")),
-                        "layout" => array("type" => "array", "items" => array("type" => "string")))),
-            ),
-            "required" => array("spec"),
-        ),
-        "call" => function ($args) use ($root, $classes) {
-            $problems = koolreport_check_spec(isset($args["spec"]) ? $args["spec"] : null, $root, $classes, !empty($args["strict"]), $warnings,
-                isset($args["extensions"]) && is_array($args["extensions"]) ? $args["extensions"] : array());
-            if ($problems === null) {
-                return array("koolreport/spec is not installed in this project (composer require koolreport/spec).", true);
+            return array("Sections (pass one as topic):\n" . implode("\n", $titles), false);
+        }
+        $hits = array();
+        foreach ($sections as $s) {
+            $title = strtolower(strtok($s, "\n"));
+            $score = 0;
+            foreach (preg_split('/\s+/', $topic) as $w) {
+                $score += (strpos($title, $w) !== false ? 3 : 0) + (stripos($s, $w) !== false ? 1 : 0);
             }
-            $text = $problems ? "Problems:\n- " . implode("\n- ", $problems) : "The spec is valid.";
-            if ($warnings) {
-                $text .= "\nWarnings (it runs, but probably not as meant):\n- " . implode("\n- ", $warnings);
+            if ($score >= 3) {
+                $hits[$score * 100000 - strlen($s)] = $s;
             }
-            return array($text, false);
-        },
-    ),
-    array(
-        "name" => "koolreport_run",
-        "description" => "Run a KoolReport report of this project and see what it does: PHP errors and exceptions (with the line in your code), each data store's row count and columns, data stores the view uses that setup() never fills, and the widgets rendered. It executes your local code against your databases. Give \"file\" (the report class file) with the \"params\" the page passes to the report; or \"url\" (a page on localhost) to fetch it from your dev server (no JavaScript). Use it after koolreport_check, and to compare numbers with what was asked.",
-        "inputSchema" => array(
-            "type" => "object",
-            "properties" => array(
-                "file" => array("type" => "string", "description" => "The report class file, relative to the project root, e.g. app/Reports/SalesReport.php"),
-                "params" => array("type" => "object", "description" => "The report's params, as the page passes them (also put in \$_GET for input bindings)"),
-                "view" => array("type" => "string", "description" => "The view to render, if not ClassName.view.php"),
-                "class" => array("type" => "string", "description" => "The report class, if the file has more than one"),
-                "samples" => array("type" => "integer", "description" => "Sample rows per data store to include (0-20, default 0). Rows are your data and go to the model."),
-                "url" => array("type" => "string", "description" => "Instead of file: a page on localhost / 127.0.0.1 to fetch"),
-            ),
-        ),
-        "call" => function ($args) use ($project) {
-            $timeout = (int) getenv("KOOLREPORT_RUN_TIMEOUT") ?: 30;
-            if (!empty($args["url"])) {
-                return koolreport_run_text(koolreport_fetch_page((string) $args["url"], $project, $timeout), $project);
+        }
+        krsort($hits);
+        return $hits ? array(implode("\n", array_slice($hits, 0, 2)), false)
+            : array("No section matches \"$topic\"; call without a topic to list them.", false);
+    },
+    "koolreport_spec_check" => function ($args) use ($root, $classes) {
+        $problems = koolreport_check_spec(isset($args["spec"]) ? $args["spec"] : null, $root, $classes, !empty($args["strict"]), $warnings,
+            isset($args["extensions"]) && is_array($args["extensions"]) ? $args["extensions"] : array());
+        if ($problems === null) {
+            return array("koolreport/spec is not installed in this project (composer require koolreport/spec).", true);
+        }
+        $text = $problems ? "Problems:\n- " . implode("\n- ", $problems) : "The spec is valid.";
+        if ($warnings) {
+            $text .= "\nWarnings (it runs, but probably not as meant):\n- " . implode("\n- ", $warnings);
+        }
+        return array($text, false);
+    },
+    "koolreport_run" => function ($args) use ($project) {
+        $timeout = (int) getenv("KOOLREPORT_RUN_TIMEOUT") ?: 30;
+        if (!empty($args["url"])) {
+            return koolreport_run_text(koolreport_fetch_page((string) $args["url"], $project, $timeout), $project);
+        }
+        $file = isset($args["file"]) ? (string) $args["file"] : "";
+        $path = $file === "" ? false : realpath($file[0] === "/" ? $file : "$project/$file");
+        if ($path === false || !is_file($path)) {
+            return array("Give \"file\": the report class file, relative to the project root $project (or \"url\" for a local page).", true);
+        }
+        if (strpos($path, "$project/") !== 0 || strpos($path, "$project/vendor/") === 0) {
+            return array("Only report files of this project ($project) can be run.", true);
+        }
+        $cli = array($path, "--project", $project, "--params", json_encode(isset($args["params"]) && is_array($args["params"]) ? $args["params"] : new stdClass()));
+        foreach (array("view", "class", "samples") as $opt) {
+            if (isset($args[$opt]) && $args[$opt] !== "") {
+                $cli[] = "--$opt";
+                $cli[] = (string) $args[$opt];
             }
-            $file = isset($args["file"]) ? (string) $args["file"] : "";
-            $path = $file === "" ? false : realpath($file[0] === "/" ? $file : "$project/$file");
-            if ($path === false || !is_file($path)) {
-                return array("Give \"file\": the report class file, relative to the project root $project (or \"url\" for a local page).", true);
+        }
+        return koolreport_run_text(koolreport_run_report(__DIR__ . "/run.php", $project, $cli, $timeout), $project);
+    },
+    "koolreport_spec_explain" => $specTool(function ($spec, $args) {
+        return \koolreport\spec\Explainer::explain($spec, isset($args["format"]) && $args["format"] === "html" ? "html" : "markdown");
+    }),
+    "koolreport_spec_inputs" => $specTool(function ($spec) {
+        return json_encode(\koolreport\spec\Params::schema($spec), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    }),
+    "koolreport_spec_eject" => $specTool(function ($spec, $args) {
+        $options = array();
+        foreach (array("framework", "namespace") as $opt) {
+            if (isset($args[$opt]) && $args[$opt] !== "") {
+                $options[$opt] = (string) $args[$opt];
             }
-            if (strpos($path, "$project/") !== 0 || strpos($path, "$project/vendor/") === 0) {
-                return array("Only report files of this project ($project) can be run.", true);
-            }
-            $cli = array($path, "--project", $project, "--params", json_encode(isset($args["params"]) && is_array($args["params"]) ? $args["params"] : new stdClass()));
-            foreach (array("view", "class", "samples") as $opt) {
-                if (isset($args[$opt]) && $args[$opt] !== "") {
-                    $cli[] = "--$opt";
-                    $cli[] = (string) $args[$opt];
+        }
+        $text = array();
+        foreach (\koolreport\spec\Ejector::eject($spec, isset($args["class"]) ? (string) $args["class"] : "", $options) as $file => $code) {
+            $text[] = $file === "routes" ? "Add to routes/web.php:\n$code" : "File: $file\n```" . (substr($file, -4) === ".php" ? "php" : "") . "\n" . rtrim($code) . "\n```";
+        }
+        $text[] = "Data source credentials are not written: fill them in" . (isset($options["framework"]) ? " (with Laravel, Friendship uses the app's database connections)." : ".");
+        return implode("\n\n", $text);
+    }),
+    "koolreport_find_class" => function ($args) use ($classes, $namespaces) {
+        $fq = ltrim(str_replace("\\\\", "\\", isset($args["name"]) ? $args["name"] : ""), "\\");
+        $lower = strtolower($fq);
+        if (isset($classes[$lower])) {
+            $c = $classes[$lower];
+            return array("{$c["name"]} exists ({$c["kind"]} in package koolreport/{$c["package"]}).", false);
+        }
+        if (isset($namespaces[$lower])) {
+            $members = array();
+            foreach ($classes as $k => $c) {
+                if (strpos($k, $lower . "\\") === 0 && strpos(substr($k, strlen($lower) + 1), "\\") === false) {
+                    $members[] = substr($c["name"], strlen($fq) + 1);
                 }
             }
-            return koolreport_run_text(koolreport_run_report(__DIR__ . "/run.php", $project, $cli, $timeout), $project);
-        },
-    ),
-    array(
-        "name" => "koolreport_spec_explain",
-        "description" => "Explain a KoolReport report spec in plain language: what it is for, its inputs, where each number comes from (queries, filters, steps) and what each chart and table shows. Show it to the person who asked for the report so they can confirm the definitions before relying on the numbers.",
-        "inputSchema" => array(
-            "type" => "object",
-            "properties" => array(
-                "spec" => array("description" => "The spec, as a JSON object or a JSON string"),
-                "format" => array("type" => "string", "enum" => array("markdown", "html"), "description" => "markdown (default) or html"),
-            ),
-            "required" => array("spec"),
-        ),
-        "call" => $specTool(function ($spec, $args) {
-            return \koolreport\spec\Explainer::explain($spec, isset($args["format"]) && $args["format"] === "html" ? "html" : "markdown");
-        }),
-    ),
-    array(
-        "name" => "koolreport_spec_inputs",
-        "description" => "A spec's inputs as JSON Schema: names, labels, types, choices, defaults, limits, and how they go in the report's URL (lists as name[]=a, date ranges as START..END or \"last quarter\", \"all\" for All). Use it to turn a person's words (\"France, last quarter\") into the report's URL values. Choices taken from data are listed only by a running report (SpecReport::describeInputs()).",
-        "inputSchema" => array(
-            "type" => "object",
-            "properties" => array("spec" => array("description" => "The spec, as a JSON object or a JSON string")),
-            "required" => array("spec"),
-        ),
-        "call" => $specTool(function ($spec) {
-            return json_encode(\koolreport\spec\Params::schema($spec), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-        }),
-    ),
-    array(
-        "name" => "koolreport_spec_eject",
-        "description" => "Turn a spec into ordinary KoolReport PHP that a developer keeps working on: the report class, its view and an index.php; with framework \"laravel\", a report under App\\Reports using koolreport\\laravel\\Friendship, a controller, a Blade view and the route to add. Credentials are never written. Returns the files; write them where they belong.",
-        "inputSchema" => array(
-            "type" => "object",
-            "properties" => array(
-                "spec" => array("description" => "The spec, as a JSON object or a JSON string"),
-                "class" => array("type" => "string", "description" => "The report class name, e.g. SalesReport"),
-                "framework" => array("type" => "string", "enum" => array("laravel"), "description" => "Optional: laravel"),
-                "namespace" => array("type" => "string", "description" => "Optional, for Laravel: the report namespace (default App\\Reports)"),
-            ),
-            "required" => array("spec", "class"),
-        ),
-        "call" => $specTool(function ($spec, $args) {
-            $options = array();
-            foreach (array("framework", "namespace") as $opt) {
-                if (isset($args[$opt]) && $args[$opt] !== "") {
-                    $options[$opt] = (string) $args[$opt];
-                }
-            }
-            $text = array();
-            foreach (\koolreport\spec\Ejector::eject($spec, isset($args["class"]) ? (string) $args["class"] : "", $options) as $file => $code) {
-                $text[] = $file === "routes" ? "Add to routes/web.php:\n$code" : "File: $file\n```" . (substr($file, -4) === ".php" ? "php" : "") . "\n" . rtrim($code) . "\n```";
-            }
-            $text[] = "Data source credentials are not written: fill them in" . (isset($options["framework"]) ? " (with Laravel, Friendship uses the app's database connections)." : ".");
-            return implode("\n\n", $text);
-        }),
-    ),
-    array(
-        "name" => "koolreport_find_class",
-        "description" => "Check whether a KoolReport class exists in the installed version, e.g. koolreport\\widgets\\google\\PieChart; if not, suggests the classes that were probably meant.",
-        "inputSchema" => array(
-            "type" => "object",
-            "properties" => array("name" => array("type" => "string")),
-            "required" => array("name"),
-        ),
-        "call" => function ($args) use ($classes, $namespaces) {
-            $fq = ltrim(str_replace("\\\\", "\\", isset($args["name"]) ? $args["name"] : ""), "\\");
-            $lower = strtolower($fq);
-            if (isset($classes[$lower])) {
-                $c = $classes[$lower];
-                return array("{$c["name"]} exists ({$c["kind"]} in package koolreport/{$c["package"]}).", false);
-            }
-            if (isset($namespaces[$lower])) {
-                $members = array();
-                foreach ($classes as $k => $c) {
-                    if (strpos($k, $lower . "\\") === 0 && strpos(substr($k, strlen($lower) + 1), "\\") === false) {
-                        $members[] = substr($c["name"], strlen($fq) + 1);
-                    }
-                }
-                sort($members);
-                return array("$fq is a namespace. Classes: " . implode(", ", $members), false);
-            }
-            $s = koolreport_suggest($classes, $fq);
-            return array("$fq does not exist." . ($s ? " Did you mean " . implode(" or ", $s) . "?" : ""), false);
-        },
-    ),
+            sort($members);
+            return array("$fq is a namespace. Classes: " . implode(", ", $members), false);
+        }
+        $s = koolreport_suggest($classes, $fq);
+        return array("$fq does not exist." . ($s ? " Did you mean " . implode(" or ", $s) . "?" : ""), false);
+    },
 );
 // koolreport_run executes project code: KOOLREPORT_MCP_RUN=0 takes it away (not listed, not callable)
 if (getenv("KOOLREPORT_MCP_RUN") === "0") {
-    $tools = array_values(array_filter($tools, function ($t) {
-        return $t["name"] !== "koolreport_run";
-    }));
+    unset($handlers["koolreport_run"]);
 }
-$handlers = array();
-$listed = array();
-foreach ($tools as $t) {
-    $handlers[$t["name"]] = $t["call"];
-    unset($t["call"]);
-    $listed[] = $t;
-}
-if (isset($handlers["koolreport_spec_check"])) {
-    $handlers["koolreport_check_spec"] = $handlers["koolreport_spec_check"];   // its name in 0.1.0, not listed
-}
+// The spec tools are listed when koolreport/spec is installed (their definitions are in its commands.php)
+$listed = array_values(array_filter(koolreport_tool_list(koolreport_commands(koolreport_spec_dir($root))), function ($t) use ($handlers) {
+    return isset($handlers[$t["name"]]);
+}));
+$handlers["koolreport_check_spec"] = $handlers["koolreport_spec_check"];   // its name in 0.1.0, not listed
 
 while (($line = fgets(STDIN)) !== false) {
     $line = trim($line);

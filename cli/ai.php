@@ -17,6 +17,7 @@ if (PHP_SAPI !== "cli") {
 }
 
 require __DIR__ . "/../lib/Installer.php";
+require_once __DIR__ . "/../lib/Commands.php";
 
 $args = array_slice($argv, 1);
 $command = array_shift($args);
@@ -35,7 +36,7 @@ for ($i = 0; $i < count($args); $i++) {
     }
 }
 if ($command !== "install" || !is_dir($project)) {
-    fwrite(STDERR, "usage: koolreport ai install [--agents=agents,claude,cursor,copilot] [--write] [--project dir]\n");
+    fwrite(STDERR, koolreport_command_usage("ai install"));
     exit(2);
 }
 if ($named !== null && !array_intersect($named, array("agents", "claude", "cursor", "copilot"))) {

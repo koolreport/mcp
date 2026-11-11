@@ -17,6 +17,7 @@ if (PHP_SAPI !== "cli") {
 }
 
 require __DIR__ . "/../lib/Checker.php";
+require_once __DIR__ . "/../lib/Commands.php";
 
 $args = array_slice($argv, 1);
 $json = false;
@@ -32,7 +33,7 @@ for ($i = 0; $i < count($args); $i++) {
     }
 }
 if (!$paths) {
-    fwrite(STDERR, "usage: koolreport check [--root <dir>] [--json] <file or dir>...\n");
+    fwrite(STDERR, koolreport_command_usage("check"));
     exit(2);
 }
 foreach ($paths as $path) {
