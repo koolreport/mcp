@@ -23,6 +23,7 @@ the app's connections needs no `settings()`; other sources (CSV, arrays) still g
   response. `toBrowser()` also sends the file, but by writing headers and output itself, outside the response.
 - koolreport/inputs forms: GETBinding needs nothing more. A POST form (POSTBinding) on a `web` route must carry the
   CSRF token, e.g. `<input type="hidden" name="_token" value="<?php echo csrf_token(); ?>">` in the report view.
+- Reports can also be JSON specs (koolreport/spec): `class SpecReport extends \koolreport\spec\SpecReport { use \koolreport\laravel\Friendship; }`; `vendor/bin/koolreport spec eject spec.json SalesReport --framework=laravel` turns one into the files above.
 
 ## Essentials
 

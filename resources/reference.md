@@ -2,7 +2,7 @@
 
 > KoolReport is an open-source PHP reporting framework (koolreport/core on Packagist; PHP 7.0 or newer, tested up to 8.5) with a commercial Pro bundle (koolreport/pro) of extra widgets and features. A report is a PHP class that pipes data from data sources through processes into data stores, plus a view file that renders widgets (tables, charts, pivot tables, inputs) from those data stores. Current version: 6.8.0 (core and Pro).
 
-This is the complete reference for writing KoolReport code. Generated 2026-11-11 from the KoolReport sources; class and method names in it are checked against the code.
+This is the complete reference for writing KoolReport code. Generated 2026-12-15 from the KoolReport sources; class and method names in it are checked against the code.
 
 ## Install
 
@@ -244,6 +244,7 @@ The complete list, generated from the package sources. Anything not listed does 
 - `koolreport\cube\processes`: Cube, SuperCube
 - `koolreport\pivot\processes`: Pivot, Pivot2D, PivotExtract, PivotSQL
 - `koolreport\processes`: AccumulativeColumn, AggregatedColumn, AppendRow, CalculatedColumn, ColumnMeta, ColumnRename, ColumnsSort, CopyColumn, Count, Custom, DateTimeFormat, DifferenceColumn, Filter, Forward, FullJoin, Group, InnerJoin, Join, JsonColumn, JsonSpread, LeftJoin, Limit, Map, NumberBucket, NumberRange, OnlyColumn, OuterJoin, RemoveColumn, RightJoin, RowNumColumn, Shuffle, Sort, StringCase, StringTrim, TimeBucket, Transpose, Transpose2, TypeAssure, ValueMap
+- `koolreport\spec`: Counter
 - `koolreport\statistics`: Statistics
 
 ## Widgets: common settings
@@ -728,6 +729,82 @@ Routes: `Route::get('/reports/orders', [OrdersReportController::class, 'show']);
   response. `toBrowser()` also sends the file, but by writing headers and output itself, outside the response.
 - koolreport/inputs forms: GETBinding needs nothing more. A POST form (POSTBinding) on a `web` route must carry the
   CSRF token, e.g. `<input type="hidden" name="_token" value="<?php echo csrf_token(); ?>">` in the report view.
+
+## Reports as JSON specs (koolreport/spec)
+
+`koolreport/spec` (free, MIT) runs a report described in JSON instead of PHP: data, steps, widgets and
+the inputs people choose. The spec is validated before it runs (every problem with its path), SQL values go
+in only as bound params, and expressions run without `eval()`. Full guide: `vendor/koolreport/spec/docs/SPEC.md`;
+with the koolreport MCP server, `koolreport_spec_check` validates a spec and `koolreport_reference("spec")`
+returns the guide.
+
+```php
+<?php
+$report = new \koolreport\spec\SpecReport(__DIR__ . "/orders.json", array(
+    "dataSources" => array("shop" => array("connectionString" => "mysql:host=localhost;dbname=shop",
+        "username" => "user", "password" => "secret", "charset" => "utf8")),
+    "params" => $_GET,
+));
+$report->run()->render();
+```
+
+```json
+{
+  "title": "Orders {period}",
+  "params": {
+    "period": {"type": "dateRange", "label": "Order date", "default": "last 3 months"},
+    "status": {"type": "list", "label": "Status", "options": {"data": "statuses", "value": "status"}, "allowAll": true, "default": "all"},
+    "top": {"type": "integer", "label": "Show", "options": [10, 20, 50], "default": 10}
+  },
+  "data": {
+    "statuses": {"source": "shop", "query": "SELECT DISTINCT status FROM orders"},
+    "orders": {
+      "source": "shop",
+      "query": "SELECT id, orderDate, status, amount FROM orders WHERE orderDate BETWEEN :start AND :end AND (:all_status = 1 OR status IN (:status))",
+      "params": {":start": "@period.start", ":end": "@period.end", ":status": "@status", ":all_status": "@status.all"},
+      "steps": [{"sort": {"amount": "desc"}}, {"limit": "@top"}]
+    }
+  },
+  "layout": [
+    {"widget": "google.ColumnChart", "data": "orders", "columns": {"id": {}, "amount": {"type": "number"}}},
+    {"widget": "Table", "data": "orders", "columns": {"amount": {"type": "number", "format": "'$' & number(value, 2)"}}}
+  ]
+}
+```
+
+- Every param with a `label` gets a control in a GET form above the report (date ranges, choices, lists,
+  numbers, checkboxes); no PHP form code. The values are in the URL, so links keep the choices.
+- Date params take relative defaults: `last 12 months`, `current quarter`, `year to date`, `yesterday`.
+- In SQL use `@param`, `@range.start` / `@range.end` (end of day included) and, for `allowAll`, `@param.all`.
+  Name that flag `:all_x`, never `:x_all` (it must not start with a list param's name).
+- `{param}` in the title, headings and texts shows the chosen value. `"about"` records the purpose,
+  definitions and assumptions of the report.
+- Widget names: `Table`, `Card`, `google.PieChart`, `chartjs.LineChart`, `datagrid.DataTables`, ... Pro widgets
+  need KoolReport Pro.
+- Readable by people: `"note"` on data stores, steps, inputs and layout nodes; `"about"` with `"request"` (the
+  person's words), `"purpose"`, `"definitions"` and `"assumptions"`. `vendor/bin/koolreport spec explain spec.json`
+  says what the report does (with koolreport/spec alone, without koolreport/mcp: `vendor/bin/koolreport-spec`);
+  the option `"explain" => true` adds "How this report works" to the page and "How was this computed?" (inputs,
+  query, rows after each step) under each widget.
+- Steps besides filter, group, sort, limit and calculate: `copy`, `rowNumber`, `textCase`, `trim`, `dateFormat`,
+  `numberBucket`, `aggregate`, `appendRows`; joins take `"type"`: `inner`, `left`, `right` or `full`. Anything else is
+  written in PHP and registered (option `"extensions"`: steps, functions, layout sections), then used by name;
+  a spec never holds code.
+- Drill-down through inputs: `"when": {"year": "set"}` (or `"unset"`, a value, a list of values) on any layout
+  node; `"drill": {"set": {"year": "year"}, "clear": ["month"]}` on a Table or google.* widget (a click sets the
+  inputs from the clicked row); `{"breadcrumb": ["year", "month"], "root": "All years"}`. Every level is a URL.
+- Downloads: `{"export": ["csv", "xlsx"], "data": "orders"}` adds links with the inputs in effect (CSV built in,
+  Excel with koolreport/excel). `render()` sends the file; a page that prints HTML before it calls
+  `if ($report->run()->sendExport()) exit;` first.
+- `vendor/bin/koolreport spec eject spec.json SalesReport` writes the same report as ordinary KoolReport PHP to keep
+  developing by hand (same data, checked).
+- `$report->describeInputs()` returns the inputs as JSON Schema (choices, defaults, a URL example each), so an
+  assistant can turn "France, last quarter" into URL values; the MCP tools `koolreport_spec_explain`,
+  `koolreport_spec_inputs`, `koolreport_spec_eject` and the prompt `koolreport_plan_report` work on a spec.
+- Laravel: `class SpecReport extends \koolreport\spec\SpecReport { use \koolreport\laravel\Friendship; }` lets a
+  spec name the app's connections (`"source": "mysql"`), with no credentials in the spec or the code.
+  `vendor/bin/koolreport spec eject orders.json OrdersReport --framework=laravel` turns a spec into an ordinary
+  report under `App\Reports` with a controller, a Blade view and the route to add.
 
 ## Common mistakes
 
