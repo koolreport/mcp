@@ -787,7 +787,8 @@ $report->run()->render();
   the option `"explain" => true` adds "How this report works" to the page and "How was this computed?" (inputs,
   query, rows after each step) under each widget.
 - Steps besides filter, group, sort, limit and calculate: `copy`, `rowNumber`, `textCase`, `trim`, `dateFormat`,
-  `numberBucket`, `aggregate`, `appendRows`; joins take `"type"`: `inner`, `left`, `right` or `full`. Anything else is
+  `numberBucket`, `aggregate`, `appendRows`, `columnsSort`, `jsonSpread`, `shuffle`, `transpose`, `typeAssure`
+  (the full list with shapes: docs/SPEC.md of koolreport/spec); joins take `"type"`: `inner`, `left`, `right` or `full`. Anything else is
   written in PHP and registered (option `"extensions"`: steps, functions, layout sections), then used by name;
   a spec never holds code.
 - Drill-down through inputs: `"when": {"year": "set"}` (or `"unset"`, a value, a list of values) on any layout

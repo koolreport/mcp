@@ -192,7 +192,9 @@ function koolreport_check_spec($spec, $root, $classes, $strict = false, &$warnin
         return isset($classes[$lower]) && ($base === null || isA($classes, $lower, strtolower($base)));
     };
     $format = function ($e) {
-        return ($e["path"] !== "" ? $e["path"] . ": " : "") . $e["message"];
+        // spec 1.0 names the node or step (its "id") an entry is in
+        $where = $e["path"] . (isset($e["id"]) ? " (id " . $e["id"] . ")" : "");
+        return ($where !== "" ? $where . ": " : "") . $e["message"];
     };
     // Names registered in PHP (steps, functions, layout sections), as {"steps": [names], ...}: the checker cannot
     // see the registrations, so each name stands for a registered callable.
