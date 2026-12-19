@@ -177,6 +177,62 @@ $handlers = array(
         $text[] = "Data source credentials are not written: fill them in" . (isset($options["framework"]) ? " (with Laravel, Friendship uses the app's database connections)." : ".");
         return implode("\n\n", $text);
     }),
+    "koolreport_spec_convert" => function ($args) use ($root, $project) {
+        if (!class_exists("koolreport\\spec\\Converter")) {
+            return array("Converting needs koolreport/spec 1.0 or later (composer require koolreport/spec).", true);
+        }
+        if (PHP_VERSION_ID < 70400) {
+            return array("Converting needs PHP 7.4 or later (nikic/php-parser 5); this server runs PHP " . PHP_VERSION . ".", true);
+        }
+        // The parser only, not the project's whole autoloader (this server loads no project code)
+        if (!class_exists("PhpParser\\ParserFactory")) {
+            $specDir = koolreport_spec_dir($root);
+            foreach (array("$project/vendor", $specDir ? dirname(dirname($specDir)) : null, $specDir ? "$specDir/vendor" : null) as $vendor) {
+                $lib = $vendor ? "$vendor/nikic/php-parser/lib/PhpParser" : null;
+                if ($lib && is_file("$lib/ParserFactory.php")) {
+                    spl_autoload_register(function ($class) use ($lib) {
+                        if (strpos($class, "PhpParser\\") === 0 && is_file($file = $lib . "/" . str_replace("\\", "/", substr($class, 10)) . ".php")) {
+                            require $file;
+                        }
+                    });
+                    break;
+                }
+            }
+        }
+        $files = array();
+        foreach (isset($args["files"]) && is_array($args["files"]) ? $args["files"] : array() as $name => $code) {
+            if (is_string($name) && is_string($code)) {
+                $files[basename($name)] = $code;
+            }
+        }
+        if (!$files) {
+            return array("Pass the report's files as {\"files\": {\"ReportName.php\": \"source\", \"ReportName.view.php\": \"source\"}}.", true);
+        }
+        try {
+            $r = \koolreport\spec\Converter::convert($files);   // parsed, never run
+        } catch (\koolreport\spec\SpecException $e) {
+            return array(implode("\n", array_column($e->getErrors(), "message")), true);   // the parser is missing
+        }
+        $text = array("```json\n" . json_encode($r["spec"], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n```");
+        $lists = array("content" => array(), "context" => array());
+        foreach ($r["skipped"] as $s) {
+            if (!isset($lists[$s["kind"]])) {
+                continue;   // data source settings (they may hold passwords): the spec names the sources
+            }
+            $code = strlen($s["code"]) > 4000 ? substr($s["code"], 0, 4000) . "\n…(cut)" : $s["code"];
+            $lists[$s["kind"]][] = "- " . $s["file"] . ($s["line"] ? ":" . $s["line"] : "") . ": " . $s["reason"]
+                . ($code !== "" ? "\n  ```php\n  " . str_replace("\n", "\n  ", $code) . "\n  ```" : "");
+        }
+        $text[] = $lists["content"] ? "Not converted:\n" . implode("\n", $lists["content"]) : "Everything the report shows was converted.";
+        if ($lists["context"]) {
+            $text[] = "PHP behind those (variables and code they use):\n" . implode("\n", $lists["context"]);
+        }
+        if ($r["sources"]) {
+            $text[] = "Data sources the spec reads by name (their settings are not copied; the project's dataSources setting must define them): " . implode(", ", array_keys($r["sources"]));
+        }
+        $text[] = "Translate what the spec can express from the list above, tell the person what it cannot, then call koolreport_spec_check.";
+        return array(implode("\n\n", $text), false);
+    },
     "koolreport_find_class" => function ($args) use ($classes, $namespaces) {
         $fq = ltrim(str_replace("\\\\", "\\", isset($args["name"]) ? $args["name"] : ""), "\\");
         $lower = strtolower($fq);

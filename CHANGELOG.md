@@ -1,5 +1,11 @@
 # Change Log
 
+## Version 0.2.0
+1. `koolreport check` names the spec node or step (its `"id"`, koolreport/spec 1.0) an error is in
+2. The reference lists the spec 1.0 steps `columnsSort`, `jsonSpread`, `shuffle`, `transpose` and `typeAssure`
+3. `koolreport spec import` (koolreport/spec 1.0) reads the spec back from an ejected report
+4. `koolreport spec convert` and the MCP tool `koolreport_spec_convert` (koolreport/spec 1.0, with nikic/php-parser 5) turn a report written in PHP into a spec, with the list of what was not converted (file, line, code); data source settings are never returned
+
 ## Version 0.1.0
 1. First release: an MCP server that helps AI coding assistants write KoolReport code (class and option lookup, the reference, code checks)
 2. `vendor/bin/koolreport`: `mcp`, `check`, `run`, `ai install`, and `spec explain|inputs|eject|check` with koolreport/spec

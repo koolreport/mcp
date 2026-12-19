@@ -14,6 +14,7 @@
 | `koolreport_check`, `koolreport_spec_check` | the code or spec the assistant passes, the KoolReport classes in `vendor/koolreport` | no | problems with their line or path |
 | `koolreport_find_class`, `koolreport_reference` | the KoolReport classes and the reference | no | class names, reference text |
 | `koolreport_spec_explain`, `koolreport_spec_inputs`, `koolreport_spec_eject` | the spec the assistant passes | no | text, a JSON Schema, PHP files (credentials are never written) |
+| `koolreport_spec_convert` | the report files the assistant passes (parsed, never run) | no | a spec and what was not converted; data source settings are never returned |
 | `koolreport_run` | a report file of your project | **yes** | errors, row counts, column names and types, widgets rendered; data rows only when asked |
 
 ## koolreport_run

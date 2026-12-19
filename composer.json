@@ -1,6 +1,7 @@
 {
     "name": "koolreport/mcp",
     "description": "MCP server and code checker that help AI coding assistants write correct KoolReport reports",
+    "version": "0.2.0",
     "keywords": [
         "koolreport",
         "mcp",

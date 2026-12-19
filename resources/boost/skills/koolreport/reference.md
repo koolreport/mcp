@@ -802,6 +802,9 @@ $report->run()->render();
 - `$report->describeInputs()` returns the inputs as JSON Schema (choices, defaults, a URL example each), so an
   assistant can turn "France, last quarter" into URL values; the MCP tools `koolreport_spec_explain`,
   `koolreport_spec_inputs`, `koolreport_spec_eject` and the prompt `koolreport_plan_report` work on a spec.
+- `vendor/bin/koolreport spec convert SalesReport.php SalesReport.view.php > sales.json` (or the MCP tool
+  `koolreport_spec_convert`) turns a report written in PHP into a spec, parsing it without running it, and lists what
+  has no spec form (PHP logic in the view, loops, conditions) with its file and line. Needs nikic/php-parser 5.
 - Laravel: `class SpecReport extends \koolreport\spec\SpecReport { use \koolreport\laravel\Friendship; }` lets a
   spec name the app's connections (`"source": "mysql"`), with no credentials in the spec or the code.
   `vendor/bin/koolreport spec eject orders.json OrdersReport --framework=laravel` turns a spec into an ordinary
