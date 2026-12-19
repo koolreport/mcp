@@ -5,6 +5,7 @@
 2. The reference lists the spec 1.0 steps `columnsSort`, `jsonSpread`, `shuffle`, `transpose` and `typeAssure`
 3. `koolreport spec import` (koolreport/spec 1.0) reads the spec back from an ejected report
 4. `koolreport spec convert` and the MCP tool `koolreport_spec_convert` (koolreport/spec 1.0, with nikic/php-parser 5) turn a report written in PHP into a spec, with the list of what was not converted (file, line, code); data source settings are never returned
+5. The reference says `{param}` works in widget titles too (koolreport/spec 1.0)
 
 ## Version 0.1.0
 1. First release: an MCP server that helps AI coding assistants write KoolReport code (class and option lookup, the reference, code checks)

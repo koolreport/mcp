@@ -777,7 +777,7 @@ $report->run()->render();
 - Date params take relative defaults: `last 12 months`, `current quarter`, `year to date`, `yesterday`.
 - In SQL use `@param`, `@range.start` / `@range.end` (end of day included) and, for `allowAll`, `@param.all`.
   Name that flag `:all_x`, never `:x_all` (it must not start with a list param's name).
-- `{param}` in the title, headings and texts shows the chosen value. `"about"` records the purpose,
+- `{param}` in the title, headings, texts and widget titles shows the chosen value. `"about"` records the purpose,
   definitions and assumptions of the report.
 - Widget names: `Table`, `Card`, `google.PieChart`, `chartjs.LineChart`, `datagrid.DataTables`, ... Pro widgets
   need KoolReport Pro.
