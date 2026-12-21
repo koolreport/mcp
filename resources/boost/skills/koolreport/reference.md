@@ -788,7 +788,8 @@ $report->run()->render();
   query, rows after each step) under each widget.
 - Steps besides filter, group, sort, limit and calculate: `copy`, `rowNumber`, `textCase`, `trim`, `dateFormat`,
   `numberBucket`, `aggregate`, `appendRows`, `columnsSort`, `jsonSpread`, `shuffle`, `transpose`, `typeAssure`
-  (the full list with shapes: docs/SPEC.md of koolreport/spec); joins take `"type"`: `inner`, `left`, `right` or `full`. Anything else is
+  (the full list with shapes: docs/SPEC.md of koolreport/spec); joins take `"type"`: `inner`, `left`, `right` or `full`. Stores that share their first
+  steps: `{"from": "orders", "steps": [...]}` takes the rows of `orders` after its steps (its source is read once). Anything else is
   written in PHP and registered (option `"extensions"`: steps, functions, layout sections), then used by name;
   a spec never holds code.
 - Drill-down through inputs: `"when": {"year": "set"}` (or `"unset"`, a value, a list of values) on any layout
