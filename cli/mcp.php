@@ -206,7 +206,7 @@ $handlers = array(
             }
         }
         if (!$files) {
-            return array("Pass the report's files as {\"files\": {\"ReportName.php\": \"source\", \"ReportName.view.php\": \"source\"}}.", true);
+            return array("Pass the report's files as {\"files\": {\"ReportName.php\": \"source\", \"ReportName.view.php\": \"source\"}}, with its PDF and Excel views and export script when it has them.", true);
         }
         try {
             $r = \koolreport\spec\Converter::convert($files);   // parsed, never run

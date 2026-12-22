@@ -7,6 +7,7 @@
 4. `koolreport spec convert` and the MCP tool `koolreport_spec_convert` (koolreport/spec 1.0, with nikic/php-parser 5) turn a report written in PHP into a spec, with the list of what was not converted (file, line, code); data source settings are never returned
 5. The reference says `{param}` works in widget titles too (koolreport/spec 1.0)
 6. The reference lists `{"from": "store"}` data stores; `koolreport_spec_check` passes on the spec's new column warnings (koolreport/spec 1.0)
+7. The reference and the tools cover the spec's `"exports"`: PDFs, pictures, Excel, OpenDocument, CSV and JSON files, several of each; `koolreport_spec_convert` takes a report's PDF and Excel views and its export script (koolreport/spec 1.0)
 
 ## Version 0.1.0
 1. First release: an MCP server that helps AI coding assistants write KoolReport code (class and option lookup, the reference, code checks)

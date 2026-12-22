@@ -798,6 +798,29 @@ $report->run()->render();
 - Downloads: `{"export": ["csv", "xlsx"], "data": "orders"}` adds links with the inputs in effect (CSV built in,
   Excel with koolreport/excel). `render()` sends the file; a page that prints HTML before it calls
   `if ($report->run()->sendExport()) exit;` first.
+- The whole report as files: top-level `"exports"`, by name, as many of each type as wanted, and an export node without `data`
+  that links to them: `{"export": ["pdf-1", "excel-1"]}`, `"exports": {"pdf-1": {"type": "pdf"}, "excel-1": {"type": "xlsx"}}`.
+  Each follows the page unless it has a `layout` or `sheets` of its own. `title` names its link and file. In PHP: `exportFile("pdf-1")`.
+  `pdf`: `paper` (A4), `orientation`, `margin` ("1cm"), `header`, `footer` ("Page {page} of {pages}"); on items `"pageBreak": true`
+  and `"only": "screen"|"print"`. The engine is PHP's choice (SpecReport option
+  `"export" => array("pdf" => array("engine" => "chrome", "binary" => ...))`; default phantomjs), never in the spec.
+  `png`, `jpg`: one long picture as wide as `paper` (no header or footer; every engine but mPDF; `"export" => array("image" => ...)`
+  names another than the PDF's).
+  Items of its own (only when asked for; it then stops following the page): `"layout": [...]` in the export, the same items as
+  the page's but no forms, download links or breadcrumbs, and no `only` or `drill`. Keep a `layout` or `sheets` an export already
+  has, unless asked to change it.
+  `csv`, `json` (built in): the rows of one data store, `{"type": "csv", "data": "orders", "columns": ["month", "amount"], "delimiter": ";",
+  "header": false}` (all but `data` optional; json takes `columns` only). `ods`, `xls`: as `xlsx`, without charts.
+  `xlsx` (koolreport/excel): a sheet per table named after its data, its charts beside the rows, cards on "Summary"; nothing to
+  set up. Sheets of its own instead (only when asked for):
+  `"sheets": [{"name": "Sales", "blocks": [...]}]`. Blocks: `{"text": "Sales {year}", "bold": true, "size": 16}`,
+  `{"inputs": ["year"]}`, `{"figures": [{"title": "Revenue", "data": "totals", "value": "amount", "format": {"prefix": "$"}}]}`,
+  `{"widget": "Table", "data": "orders", "columns": {"amount": {"label": "Revenue", "prefix": "$", "footer": "sum", "width": 14}},
+  "sorting": {"amount": "desc"}, "limit": 50, "showFooter": true, "header": {"bold": true, "background": "#DDEBF7"}}`,
+  `{"widget": "PivotTable", "data": ...}`, and `ColumnChart`, `BarChart` (horizontal), `LineChart`, `AreaChart`, `PieChart`,
+  `DonutChart`, `RadarChart` with `columns` (label first), `title`, `xAxisTitle`, `yAxisTitle`, `stacked`, `legend`, `showValues`,
+  `width` (columns), `height` (rows). `"place": "right"` or `"under"` puts a block beside or under the one before; without it, it
+  goes below everything. Never cell addresses.
 - `vendor/bin/koolreport spec eject spec.json SalesReport` writes the same report as ordinary KoolReport PHP to keep
   developing by hand (same data, checked).
 - `$report->describeInputs()` returns the inputs as JSON Schema (choices, defaults, a URL example each), so an
@@ -806,6 +829,8 @@ $report->run()->render();
 - `vendor/bin/koolreport spec convert SalesReport.php SalesReport.view.php > sales.json` (or the MCP tool
   `koolreport_spec_convert`) turns a report written in PHP into a spec, parsing it without running it, and lists what
   has no spec form (PHP logic in the view, loops, conditions) with its file and line. Needs nikic/php-parser 5.
+  Give it the views the report exports and its export scripts too (`SalesReportPdf.view.php SalesReportExcel.view.php
+  export.php`): each becomes an export of its own in `"exports"`.
 - Laravel: `class SpecReport extends \koolreport\spec\SpecReport { use \koolreport\laravel\Friendship; }` lets a
   spec name the app's connections (`"source": "mysql"`), with no credentials in the spec or the code.
   `vendor/bin/koolreport spec eject orders.json OrdersReport --framework=laravel` turns a spec into an ordinary
