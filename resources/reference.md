@@ -1,8 +1,8 @@
 # KoolReport
 
-> KoolReport is an open-source PHP reporting framework (koolreport/core on Packagist; PHP 7.0 or newer, tested up to 8.5) with a commercial Pro bundle (koolreport/pro) of extra widgets and features. A report is a PHP class that pipes data from data sources through processes into data stores, plus a view file that renders widgets (tables, charts, pivot tables, inputs) from those data stores. Current version: 6.8.0 (core and Pro).
+> KoolReport is an open-source PHP reporting framework (koolreport/core on Packagist; PHP 7.0 or newer, tested up to 8.5) with a commercial Pro bundle (koolreport/pro) of extra widgets and features. A report is a PHP class that pipes data from data sources through processes into data stores, plus a view file that renders widgets (tables, charts, pivot tables, inputs) from those data stores. Current versions: core 6.8.2, Pro 6.8.2.
 
-This is the complete reference for writing KoolReport code. Generated 2026-12-15 from the KoolReport sources; class and method names in it are checked against the code.
+This is the complete reference for writing KoolReport code. Generated 2026-12-26 from the KoolReport sources; class and method names in it are checked against the code.
 
 ## Install
 
@@ -31,6 +31,10 @@ Put the credentials in `auth.json` next to `composer.json` (keep it out of versi
 Composer cannot fetch any Pro package; there is no Packagist fallback.
 
 Load KoolReport with Composer's autoloader: `require_once __DIR__ . "/vendor/autoload.php";`.
+
+For AI coding assistants, `composer require --dev koolreport/mcp` (free, on Packagist) adds
+`vendor/bin/koolreport check` (checks report code and specs without running them), an MCP server
+(`vendor/bin/koolreport mcp`) and `vendor/bin/koolreport ai install` (sets up the assistants a project uses).
 
 ## Report anatomy
 
@@ -244,7 +248,7 @@ The complete list, generated from the package sources. Anything not listed does 
 - `koolreport\cube\processes`: Cube, SuperCube
 - `koolreport\pivot\processes`: Pivot, Pivot2D, PivotExtract, PivotSQL
 - `koolreport\processes`: AccumulativeColumn, AggregatedColumn, AppendRow, CalculatedColumn, ColumnMeta, ColumnRename, ColumnsSort, CopyColumn, Count, Custom, DateTimeFormat, DifferenceColumn, Filter, Forward, FullJoin, Group, InnerJoin, Join, JsonColumn, JsonSpread, LeftJoin, Limit, Map, NumberBucket, NumberRange, OnlyColumn, OuterJoin, RemoveColumn, RightJoin, RowNumColumn, Shuffle, Sort, StringCase, StringTrim, TimeBucket, Transpose, Transpose2, TypeAssure, ValueMap
-- `koolreport\spec`: Counter
+- `koolreport\spec`: Counter, Limit
 - `koolreport\statistics`: Statistics
 
 ## Widgets: common settings
@@ -776,7 +780,8 @@ $report->run()->render();
   numbers, checkboxes); no PHP form code. The values are in the URL, so links keep the choices.
 - Date params take relative defaults: `last 12 months`, `current quarter`, `year to date`, `yesterday`.
 - In SQL use `@param`, `@range.start` / `@range.end` (end of day included) and, for `allowAll`, `@param.all`.
-  Name that flag `:all_x`, never `:x_all` (it must not start with a list param's name).
+  Name that flag `:all_x`, never `:x_all` (it must not start with a list param's name). In steps an input is a value
+  (`{"limit": "@top"}`, a filter's third part), never a column: `{"group": {"by": "@dim"}}` is an error.
 - `{param}` in the title, headings, texts and widget titles shows the chosen value. `"about"` records the purpose,
   definitions and assumptions of the report.
 - Widget names: `Table`, `Card`, `google.PieChart`, `chartjs.LineChart`, `datagrid.DataTables`, ... Pro widgets
@@ -813,13 +818,13 @@ $report->run()->render();
   "header": false}` (all but `data` optional; json takes `columns` only). `ods`, `xls`: as `xlsx`, without charts.
   `xlsx` (koolreport/excel): a sheet per table named after its data, its charts beside the rows, cards on "Summary"; nothing to
   set up. Sheets of its own instead (only when asked for):
-  `"sheets": [{"name": "Sales", "blocks": [...]}]`. Blocks: `{"text": "Sales {year}", "bold": true, "size": 16}`,
+  `"sheets": [{"name": "Sales", "layout": [...]}]`. Items of a sheet: `{"text": "Sales {year}", "bold": true, "size": 16}`,
   `{"inputs": ["year"]}`, `{"figures": [{"title": "Revenue", "data": "totals", "value": "amount", "format": {"prefix": "$"}}]}`,
   `{"widget": "Table", "data": "orders", "columns": {"amount": {"label": "Revenue", "prefix": "$", "footer": "sum", "width": 14}},
   "sorting": {"amount": "desc"}, "limit": 50, "showFooter": true, "header": {"bold": true, "background": "#DDEBF7"}}`,
   `{"widget": "PivotTable", "data": ...}`, and `ColumnChart`, `BarChart` (horizontal), `LineChart`, `AreaChart`, `PieChart`,
   `DonutChart`, `RadarChart` with `columns` (label first), `title`, `xAxisTitle`, `yAxisTitle`, `stacked`, `legend`, `showValues`,
-  `width` (columns), `height` (rows). `"place": "right"` or `"under"` puts a block beside or under the one before; without it, it
+  `width` (columns), `height` (rows). `"place": "right"` or `"under"` puts an item beside or under the one before; without it, it
   goes below everything. Never cell addresses.
 - `vendor/bin/koolreport spec eject spec.json SalesReport` writes the same report as ordinary KoolReport PHP to keep
   developing by hand (same data, checked).
